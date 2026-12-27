@@ -1,0 +1,13 @@
+<resources>
+    <string name="retry">Spróbuj ponownie</string>
+    <color name="ink">#15131C</color>
+    <color name="icon_background">#2E2044</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:colorAccent">#D0BCFF</item>
+        <item name="android:statusBarColor">@color/ink</item>
+        <item name="android:navigationBarColor">@color/ink</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

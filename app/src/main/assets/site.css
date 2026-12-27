@@ -1,0 +1,77 @@
+html.dg,html.dg body { margin: 0 !important; height: 100%; overflow: hidden !important; background: #07090c !important }
+.dg #__next { visibility: hidden !important }
+.dg #__next .rp-ui {
+    visibility: visible; position: fixed !important; z-index: 20;
+    top: var(--dg-y) !important; left: var(--dg-x) !important;
+    width: var(--dg-w) !important; height: var(--dg-h) !important;
+    max-width: none !important; min-height: 0 !important;
+}
+.dg #content,.dg #content > div,.dg [class*="Main__MainPlayer"] {
+    transform: none !important; contain: none !important; overflow: visible !important;
+}
+.dg .rp-ui__controls-btn--chat,.dg button[aria-label="Picture in Picture"],
+.dg .rp-ui__controls-bottom-options > button:last-child { display: none !important }
+.dg .rp-ui__controls-topbar { padding: 10px 12px !important }
+.dg .rp-ui__controls-title { font-size: 15px !important }
+.dg .rp-ui__controls-bottom { padding: 0 8px 7px !important }
+.dg .rp-ui__controls-play-btn span { font-size: 13px !important }
+.dg .rp-ui__controls-options__menu { max-height: calc(var(--dg-h) - 52px); overflow-y: auto }
+.dg .rp-ui__controls-buttons { min-height: 0 !important }
+.dg [class*="AgeGate__Overlay"] { visibility: visible !important }
+.dg #chat, .dg [class*="WelcomeHint__"] { display: none !important }
+.dg .rp-ui__player,
+.dg .rp-ui__player > div,
+.dg .rp-ui__player iframe,
+.dg .rp-ui__player video {
+    display: block; width: 100% !important; height: 100% !important;
+    max-height: none !important; max-width: none !important;
+}
+.dg .rp-ui__player video { object-fit: contain !important; background: #000 }
+.dg.dg-fill .rp-ui__player video { object-fit: cover !important }
+.dg .rp-ui__player { overflow:hidden !important }
+.dg .rp-ui__player video,.dg .rp-ui__player iframe { transform:scale(var(--dg-zoom,1)); transform-origin:center }
+.dg:not(.dg-hud) .rp-ui__controls-topbar,.dg:not(.dg-hud) .rp-ui__controls-bottom {
+    visibility:hidden !important; pointer-events:none !important;
+}
+.dg.dg-hud .rp-ui__controls-topbar,.dg.dg-hud .rp-ui__controls-bottom {
+    opacity:1 !important; visibility:visible !important; transform:none !important;
+}
+.dg.dg-cinema .rp-ui__controls-topbar { padding-right: 36% !important }
+.dg.dg-cinema .rp-ui__controls-bottom {
+    padding-left: max(8px, var(--cut-left,0px)) !important;
+    padding-right: max(8px, var(--cut-right,0px)) !important;
+}
+.dg .rp-ui { --player-theme: var(--dg-accent, #d0bcff) }
+
+/* Preserve the original sign-in flow and date picker. */
+[class*="AgeGate__Overlay"] {
+    background: var(--dg-base,#16131d) !important;
+    font-family: Roboto, system-ui, sans-serif !important;
+}
+[class*="AgeGate__Card"] {
+    background: color-mix(in srgb,var(--dg-base,#16131d) 92%,var(--dg-accent,#d0bcff)) !important;
+    color: var(--dg-text,#f4efff) !important;
+    border: 0 !important; box-shadow: none !important;
+    padding: 26px !important; border-radius: 32px !important; gap: 18px !important;
+}
+[class*="AgeGate__Card"]::before {
+    content: ''; align-self: center; width: 108px; height: 74px;
+    background: var(--dg-avatar) center / contain no-repeat;
+}
+[class*="AgeGate__Card"] > :first-child { color: inherit !important; font-size: 24px !important; font-weight: 550 !important }
+[class*="AgeGate__Description"],[class*="AgeGate__Label"] { color: var(--dg-muted,#ccc4d7) !important }
+[class*="AgeGate__Card"] input {
+    color-scheme: dark; background: var(--dg-base,#16131d) !important; color: inherit !important;
+    border: 1px solid var(--dg-muted,#ccc4d7) !important; border-radius: 16px !important;
+    min-height: 52px !important;
+}
+.dg-day [class*="AgeGate__Card"] input { color-scheme: light }
+[class*="AgeGate__Card"] input:focus { outline: 2px solid var(--dg-accent,#d0bcff) !important }
+[class*="AgeGate__Card"] button[type=submit] {
+    border-radius: 50px !important; min-height: 50px !important;
+    background: var(--dg-accent,#d0bcff) !important; color: var(--dg-on-accent,#371a70) !important;
+}
+@media (max-height: 500px) {
+    [class*="AgeGate__Card"]::before { display:none }
+    [class*="AgeGate__Card"] { gap: 10px !important; padding: 16px 24px !important; width: min(96%,540px) !important }
+}

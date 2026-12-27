@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'pl.degenerat.viewer'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    // Both the adaptive icon and the HTML header use the original PNG.
+    sourceSets.main.assets.srcDir 'src/main/res/drawable-nodpi'
+    defaultConfig {
+        applicationId 'pl.degenerat.viewer'
+        minSdk 26
+        targetSdk 35
+        // The first public release follows five internal builds.
+        versionCode 6
+        versionName '1.0'
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

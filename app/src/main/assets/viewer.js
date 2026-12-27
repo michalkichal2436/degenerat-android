@@ -1,0 +1,522 @@
+const defaults = {volume: 60, camLeft: false, camVolume: 60, showStats:true, amoled:false,
+    textSize:14, spacing:4, emoteSize:28, rail:21.416667, fill:true, zoom:100,
+    muteBot:true, muteStream:true, muted:'', cam: {enabled: true, mode: 'auto', name: ''},
+    chat: {enabled: true, mode: 'auto', name: ''}};
+const key = 'degenerat.viewer.v1';
+let prefs = defaults;
+try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved?.cam && saved.chat && Number.isFinite(saved.volume)) prefs = {...defaults, ...saved};
+    // The viewer owns these two panes. The site still owns the entire movie player.
+    localStorage.setItem('_videosync-camera-visibility', 'false');
+    localStorage.setItem('_videosync-chat-visibility', 'false');
+} catch { /* The viewer also works with volatile settings. */ }
+
+function savePrefs() {
+    try { localStorage.setItem(key, JSON.stringify(prefs)); } catch {}
+}
+const room = {online: false, waiting: true, movie: null, camChannel: '', chatChannel: '',
+    twitchChatChannel: '', kickChatChannel: '', forcedChatType: null};
+let update = () => {};
+const fields = {
+    'get-cam-channel': 'camChannel', 'get-chat-channel': 'chatChannel',
+    'get-twitch-chat-channel': 'twitchChatChannel', 'get-kick-chat-channel': 'kickChatChannel',
+    'get-forced-chat-type': 'forcedChatType'
+};
+function announcement(event, value) {
+    if (event === 'get-initial-state') {
+        room.online = true;
+        room.waiting = false;
+        for (const field of Object.values(fields)) room[field] = value[field] || '';
+        room.movie = value.playlist?.[0] || null;
+    } else if (event === 'get-playlist') room.movie = value?.[0] || null;
+    else if (Object.hasOwn(fields, event)) room[fields[event]] = value;
+    else return;
+    update();
+}
+
+// Observe public room updates on the site's existing Socket.IO transport.
+// No extra viewer connection, no commands or changes sent to the room.
+let currentRoomSocket;
+window.WebSocket = new Proxy(window.WebSocket, {
+    construct(Target, args, newTarget) {
+        const ws = Reflect.construct(Target, args, newTarget);
+        const url = new URL(ws.url);
+        if (url.hostname === location.hostname && url.pathname === '/socket.io/') {
+            currentRoomSocket = ws;
+            ws.addEventListener('message', e => {
+                if (typeof e.data !== 'string' || !e.data.startsWith('42["get-')) return;
+                try { announcement(...JSON.parse(e.data.slice(2))); } catch {}
+            });
+            ws.addEventListener('close', () => {
+                if (ws !== currentRoomSocket) return;
+                room.online = false;
+                update();
+            });
+        }
+        return ws;
+    }
+});
+
+const platformName = mode => mode === 'kick' ? 'Kick' : 'Twitch';
+function parseChannel(input) {
+    const match = String(input || '').trim().toLowerCase().match(
+        /^(?:(?:https?:\/\/)?(?:(?:www|m|player)\.)?(twitch\.tv|kick\.com|kick\.cx)\/)?@?([a-z0-9_-]{1,40})\/?(?:[?#].*)?$/);
+    if (!match) return null;
+    return {name: match[2], mode: !match[1] ? null : match[1] === 'twitch.tv' ? 'twitch' : 'kick'};
+}
+function resolveSource(type, setting) {
+    if (!setting.enabled) return null;
+    const auto = setting.mode === 'auto';
+    const camera = parseChannel(room.camChannel);
+    if (type === 'cam' && auto) return camera && {mode: camera.mode || 'twitch', name: camera.name};
+    const mode = auto ? (room.forcedChatType === 'kick' ? 'kick' : 'twitch') : setting.mode;
+    if (!['twitch', 'kick'].includes(mode)) return null;
+    const suggested = parseChannel(room[mode + 'ChatChannel'] || room.chatChannel) || camera;
+    const source = (!auto && parseChannel(setting.name)) || suggested;
+    return source && {mode, name: source.name};
+}
+
+function qualityOptions() {
+    const title = [...document.querySelectorAll('.rp-ui__controls-options__label')]
+        .find(node => node.textContent.trim() === 'Jakość');
+    const result = [];
+    let item = title?.nextElementSibling;
+    while (item?.classList.contains('rp-ui__controls-options__option-wrapper')) {
+        const label = item.querySelector('.rp-ui__controls-options__label-text')?.textContent.trim();
+        const button = item.querySelector('button');
+        if (button && label) result.push({label, button, active: button.classList.contains('rp-ui__controls-options__option--active')});
+        item = item.nextElementSibling;
+    }
+    return result;
+}
+
+function applyVolume(value) {
+    const slider = document.querySelector('.rp-ui__controls-volume input');
+    const volume = Math.max(0, Math.min(1, value / 100));
+    if (slider) {
+        // React tracks .value on the element. Use the platform setter to dispatch real input.
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, String(volume));
+        slider.dispatchEvent(new Event('input', {bubbles: true}));
+    } else {
+        const video = document.querySelector('.rp-ui__player video');
+        if (video) { video.volume = volume; video.muted = volume === 0; }
+    }
+}
+
+// ReactPlayer 2 uses /o/, which can display a poster without sending Player.js
+// ready. The /e/ embed supports the same play, pause, volume and seek API.
+function streamableEmbed(src) {
+    return src.replace(/^https:\/\/streamable\.com\/o\/([a-z0-9]+)(?=[/?#]|$)/i,
+        'https://streamable.com/e/$1');
+}
+
+function mount() {
+    const host = document.createElement('div');
+    host.id = 'degenerat-viewer';
+    const shadow = host.attachShadow({mode: 'open'});
+    shadow.innerHTML = '<style>' + theme + '</style>' + layout;
+    const ui = id => shadow.getElementById(id);
+    document.body.append(host);
+    const html = document.documentElement;
+    const viewer = ui('viewer');
+    const camBox = ui('camBox');
+    let activeCam = '', activeChat = '', chatSession = null, foreground = true;
+    let lastMovie = '', volumeTimer, currentSlider;
+    let wide = matchMedia('(orientation: landscape)').matches;
+    let cinema = false, solo = false, hideTimer;
+    const tools = ui('tools');
+    function displayMode() {
+        const panels = wide && !solo && !ui('sidebar').hidden;
+        viewer.classList.toggle('cinema', cinema);
+        viewer.classList.toggle('split', cinema && panels);
+        viewer.classList.toggle('solo', solo);
+        ui('solo').hidden = ui('sidebar').hidden;
+        ui('solo').querySelector('span').textContent = solo ? 'Z panelem' : 'Sam film';
+        ui('solo').setAttribute('aria-label', solo ? 'Przywróć panel' : 'Pokaż tylko film');
+        ui('solo').setAttribute('aria-pressed', String(solo));
+        html.classList.toggle('dg-cinema', cinema);
+        position();
+    }
+    function position() {
+        const rect = ui('film').getBoundingClientRect();
+        for (const [key, number] of Object.entries({x: rect.left, y: rect.top, w: rect.width, h: rect.height})) {
+            html.style.setProperty('--dg-' + key, number + 'px');
+        }
+        const floatingCam = cinema && !solo && viewer.classList.contains('noChat');
+        tools.style.setProperty('--movie-width', (rect.width - (floatingCam ? camBox.clientWidth : 0)) + 'px');
+        const frame = camBox.firstChild;
+        if (frame && camBox.clientWidth) frame.style.transform = 'scale(' + camBox.getBoundingClientRect().width / 640 + ')';
+    }
+    const observer = new ResizeObserver(position);
+    observer.observe(ui('film'));
+    observer.observe(camBox);
+    window.addEventListener('resize', position);
+
+    const setStats = watchStats(ui, () => chatSession?.refresh());
+    function cameraFrame(cam) {
+        const frame = document.createElement('iframe');
+        frame.title = 'Kamerka ' + cam.name;
+        frame.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+        frame.allowFullscreen = true;
+        frame.src = cam.mode === 'kick'
+            ? 'https://player.kick.com/' + cam.name + '?autoplay=true&muted=false'
+            : 'https://player.twitch.tv/?channel=' + cam.name + '&parent=' + location.hostname + '&autoplay=true&muted=false';
+        frame.src = frame.src.replace('muted=false', 'muted=' + (prefs.camVolume === 0)) +
+            '&dgVolume=' + prefs.camVolume + '#dg-cam';
+        frame.onload = () => cameraVolume((draft || prefs).camVolume);
+        return frame;
+    }
+    function syncPanels() {
+        const cam = resolveSource('cam', prefs.cam);
+        const chat = resolveSource('chat', prefs.chat);
+        const visible = !solo;
+        const camKey = foreground && visible && cam ? cam.mode + '/' + cam.name : '';
+        const chatKey = foreground && chat ? chat.mode + '/' + chat.name : '';
+        ui('camRow').hidden = !cam;
+        ui('camRow').classList.toggle('reversed', !!prefs.camLeft);
+        ui('emoteCounts').hidden = !chat;
+        ui('chatInfo').hidden = !chat;
+        ui('stats').hidden = !prefs.showStats;
+        ui('camRow').classList.toggle('noStats', !prefs.showStats);
+        setStats(foreground && !cinema && prefs.showStats && !solo ? cam : null, prefs.cam.mode === 'auto' || !prefs.cam.name);
+        ui('chat').hidden = !chat;
+        ui('sidebar').hidden = !chat && !cam;
+        viewer.classList.toggle('noChat', !chat);
+        viewer.classList.toggle('alone', !chat && !cam);
+        if (camKey !== activeCam) {
+            activeCam = camKey;
+            camBox.replaceChildren();
+            if (camKey) camBox.append(cameraFrame(cam));
+        }
+        if (chatKey !== activeChat) {
+            activeChat = chatKey;
+            chatSession?.stop();
+            chatSession = null;
+            if (chatKey) {
+                ui('feed').setAttribute('aria-label', 'Czat ' + platformName(chat.mode) + ' · ' + chat.name);
+                ui('openChat').href = (chat.mode === 'kick' ? 'https://kick.com/' : 'https://www.twitch.tv/') + chat.name;
+                chatSession = openChat(chat.mode, chat.name, ui, prefs);
+            }
+        }
+        displayMode();
+    }
+    function initialVolume() {
+        if (!foreground || !room.movie) return;
+        const slider = document.querySelector('.rp-ui__controls-volume input');
+        if (slider && slider !== currentSlider) {
+            currentSlider = slider;
+            applyVolume(prefs.volume);
+        }
+    }
+    function syncPlayer() {
+        ui('film').classList.toggle('shield', tools.hidden && !!document.querySelector('.rp-ui__player video'));
+        const frame = document.querySelector('.rp-ui__player iframe');
+        if (frame) {
+            const src = streamableEmbed(frame.src);
+            if (src !== frame.src) frame.src = src;
+        }
+        initialVolume();
+    }
+    const playerObserver = new MutationObserver(syncPlayer);
+    playerObserver.observe(document.querySelector('#content'), {
+        childList:true, subtree:true, attributes:true, attributeFilter:['src']
+    });
+    syncPlayer();
+
+    function refresh() {
+        const media = document.querySelector('.rp-ui__player video,.rp-ui__player iframe');
+        ui('blank').hidden = !!room.movie || (!room.online && !!media);
+        ui('movieStatus').textContent = room.waiting ? 'Łączenie z salą…' : room.online ? 'Czekamy na film' : 'Brak połączenia';
+        ui('movieInfo').textContent = room.waiting ? 'Pobieranie playlisty' : room.online ?
+            'Seans rozpocznie się automatycznie.' : 'Trwa ponowne łączenie z serwisem.';
+        ui('retry').hidden = room.online || room.waiting;
+        const movieId = room.movie?.id || room.movie?.url?.[0]?.src || room.movie?.title || '';
+        if (movieId !== lastMovie) {
+            lastMovie = movieId;
+            currentSlider = null;
+            clearTimeout(volumeTimer);
+            volumeTimer = setTimeout(initialVolume, 300);
+        }
+        syncPanels();
+        if (!ui('shade').hidden) fillQuality();
+    }
+    update = refresh;
+    ui('retry').onclick = ui('reloadPage').onclick = () => location.reload();
+    setTimeout(() => { if (room.waiting) { room.waiting = false; refresh(); } }, 12000);
+
+    let draft, previousVolume = 60;
+    const controls = {};
+    for (const type of ['cam','chat']) {
+        const section = ui('source').content.firstElementChild.cloneNode(true);
+        const title = type === 'cam' ? 'Kamerka' : 'Czat';
+        const enable = section.querySelector('[type=checkbox]');
+        const name = section.querySelector('[type=text]');
+        section.querySelector('use').setAttribute('href', type === 'cam' ? '#camera' : '#talk');
+        section.querySelector('.switch span').textContent = title;
+        section.id = type + 'Section';
+        name.setAttribute('aria-label', title + ' – nazwa kanału');
+        const note = section.querySelector('.note');
+        const buttons = section.querySelectorAll('.choice button');
+        function render() {
+            const setting = draft[type];
+            const auto = setting.mode === 'auto';
+            enable.checked = setting.enabled;
+            section.querySelector('.detail').hidden = !setting.enabled;
+            name.parentNode.hidden = auto;
+            name.value = setting.name;
+            name.placeholder = 'Nazwa kanału lub link';
+            buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === setting.mode)));
+            const current = resolveSource(type, setting);
+            note.classList.remove('error');
+            note.textContent = auto ? (current ? platformName(current.mode) + ' · ' + current.name : 'Serwis nie podał kanału.')
+                : 'Puste pole przywraca kanał z serwisu.';
+        }
+        enable.onchange = () => { draft[type].enabled = enable.checked; render(); };
+        buttons.forEach(b => b.onclick = () => { draft[type].mode = b.dataset.value; render(); });
+        name.oninput = () => { draft[type].name = name.value; };
+        controls[type] = {section, render, name, note};
+        ui(type + 'Page').prepend(section);
+        if (type === 'chat') section.querySelector('.detail').append(ui('chatInfo'));
+    }
+    ui('swap').onchange = () => { draft.camLeft = ui('swap').checked; };
+    const select = ui('quality');
+    function fillQuality() {
+        const choices = room.movie ? qualityOptions() : [];
+        select.replaceChildren();
+        const single = room.movie?.url?.[0]?.label;
+        if (choices.length) {
+            for (const item of choices) select.add(new Option(item.label, item.label, false, item.active));
+        } else select.add(new Option(single || (room.movie ? 'Ze źródła' : 'Brak filmu'), ''));
+        select.disabled = choices.length < 2;
+    }
+    const volume = ui('volume');
+    function indicate() {
+        ui('vol').textContent = volume.value + '%';
+        volume.style.setProperty('--volume', volume.value + '%');
+        ui('sound').setAttribute('href', +volume.value ? '#speaker' : '#mute');
+    }
+    volume.oninput = () => { indicate(); applyVolume(+volume.value); };
+    ui('quiet').onclick = () => {
+        if (+volume.value) { previousVolume = +volume.value; volume.value = 0; }
+        else volume.value = previousVolume;
+        volume.oninput();
+    };
+    let day = false;
+    function cameraVolume(value) {
+        const frame = camBox.firstChild;
+        if (frame) frame.contentWindow?.postMessage({kind:'dg-volume', volume:value}, new URL(frame.src).origin);
+    }
+    function styleViewer(settings, changed) {
+        host.classList.toggle('day', day && !settings.amoled);
+        host.classList.toggle('oled', settings.amoled);
+        html.classList.toggle('dg-day', day && !settings.amoled);
+        html.classList.toggle('dg-fill', settings.fill);
+        html.style.setProperty('--dg-zoom', settings.zoom / 100);
+        viewer.style.setProperty('--rail', settings.rail + 'vw');
+        viewer.style.setProperty('--font', settings.textSize + 'px');
+        viewer.style.setProperty('--gap', settings.spacing + 'px');
+        viewer.style.setProperty('--emote', settings.emoteSize + 'px');
+        if (changed === 'camVolume') cameraVolume(settings.camVolume);
+    }
+    const settingsPanel = configureSettings(ui, styleViewer, () => draft);
+    function open() {
+        hideHud();
+        draft = JSON.parse(JSON.stringify(prefs));
+        settingsPanel.reset(draft);
+        const slider = document.querySelector('.rp-ui__controls-volume input');
+        if (slider && room.movie) draft.volume = Math.round(+slider.value * 100);
+        ui('swap').checked = draft.camLeft;
+        volume.value = draft.volume;
+        indicate();
+        fillQuality();
+        controls.cam.render();
+        controls.chat.render();
+        ui('shade').hidden = false;
+        viewer.inert = true;
+        ui('options').scrollTop = 0;
+    }
+    function close(cancel) {
+        if (cancel && draft) {
+            applyVolume(draft.volume);
+            styleViewer(prefs, draft.camVolume !== prefs.camVolume ? 'camVolume' : '');
+        }
+        shadow.activeElement?.blur();
+        ui('shade').hidden = true;
+        viewer.inert = false;
+        draft = null;
+    }
+    ui('sheet').onsubmit = event => {
+        event.preventDefault();
+        for (const type of ['cam','chat']) {
+            const field = draft[type];
+            if (field.mode === 'auto' || !field.enabled) continue;
+            const channel = parseChannel(field.name);
+            if (field.name.trim() && !channel) {
+                const {name, note} = controls[type];
+                note.textContent = 'Wpisz nazwę kanału lub link z Twitcha albo Kicka.';
+                note.classList.add('error');
+                settingsPanel.page(type);
+                name.focus();
+                return;
+            }
+            field.name = channel?.name || '';
+            if (channel?.mode) field.mode = channel.mode;
+        }
+        draft.volume = +volume.value;
+        prefs = draft;
+        savePrefs();
+        styleViewer(prefs);
+        chatSession?.configure(prefs);
+        if (!select.disabled) qualityOptions().find(q => q.label === select.value && !q.active)?.button.click();
+        applyVolume(prefs.volume);
+        close(false);
+        syncPanels();
+    };
+    ui('settings').onclick = () => open();
+    ui('shade').onclick = e => { if (e.target === ui('shade')) close(true); };
+    ui('cancel').onclick = () => close(true);
+    shadow.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'Escape') window.degeneratBack();
+    });
+
+    let firstTap = null;
+    function hideHud() {
+        clearTimeout(hideTimer);
+        tools.hidden = true;
+        html.classList.remove('dg-hud');
+        ui('film').classList.toggle('shield', !!document.querySelector('.rp-ui__player video'));
+        firstTap = null;
+    }
+    function reveal() {
+        if (!ui('shade').hidden || guideDialog) return;
+        clearTimeout(hideTimer);
+        tools.hidden = false;
+        html.classList.add('dg-hud');
+        ui('film').classList.remove('shield');
+        hideTimer = setTimeout(hideHud, 3500);
+    }
+    function filmTap(x, y, time) {
+        const rect = ui('film').getBoundingClientRect();
+        const side = ui('sidebar').getBoundingClientRect();
+        const hit = r => x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+        if (guideDialog || !ui('shade').hidden || !hit(rect) || hit(side) || hit(tools.getBoundingClientRect())) {
+            firstTap = null;
+            return;
+        }
+        if (firstTap && time - firstTap.time <= 380 && Math.hypot(x-firstTap.x,y-firstTap.y) < 48) {
+            firstTap = null;
+            if (tools.hidden) reveal();
+            else hideHud();
+        } else firstTap = {x, y, time};
+    }
+    function theater(enabled) {
+        cinema = enabled;
+        solo = false;
+        hideHud();
+        syncPanels();
+        if (window.dgWindow) window.dgWindow.postMessage('room');
+    }
+    ui('solo').onclick = () => {
+        solo = !solo;
+        syncPanels();
+        reveal();
+    };
+    document.addEventListener('click', e => {
+        if (!window.dgWindow && e.isTrusted) filmTap(e.clientX,e.clientY,e.timeStamp);
+    }, true);
+    window.degeneratBack = () => {
+        if (guideDialog) guideDialog.close();
+        else if (!ui('shade').hidden) close(true);
+        else if (!tools.hidden) hideHud();
+        else if (solo) { solo = false; syncPanels(); }
+        else return false;
+        return true;
+    };
+    function orientation(next) {
+        if (wide === next) return;
+        wide = next;
+        theater(wide);
+    }
+    function connectWindow() {
+        if (window.dgWindow) {
+            let first = true;
+            window.dgWindow.onmessage = event => {
+                const state = JSON.parse(event.data);
+                if (state.tap) {
+                    filmTap(state.tap[0] / devicePixelRatio, state.tap[1] / devicePixelRatio, state.tap[2]);
+                    return;
+                }
+                day = state.light;
+                styleViewer(draft || prefs);
+                for (const [name,color] of Object.entries(state.colors)) {
+                    host.style.setProperty('--' + name, color);
+                    html.style.setProperty('--dg-' + name, color);
+                }
+                for (const side of ['left','right','top','bottom']) {
+                    const value = state[side] / devicePixelRatio + 'px';
+                    host.style.setProperty('--safe-' + side, value);
+                    html.style.setProperty('--cut-' + side, value);
+                }
+                if (first) {
+                    first = false;
+                    wide = state.wide;
+                    theater(wide);
+                } else orientation(state.wide);
+            };
+            window.dgWindow.postMessage('ready');
+        } else {
+            matchMedia('(orientation: landscape)').addEventListener('change', e => orientation(e.matches));
+        }
+    }
+    let resumeMovie = false;
+    window.degeneratVisible = visible => {
+        if (visible === foreground) return;
+        foreground = visible;
+        const video = document.querySelector('.rp-ui__player video');
+        if (!visible) {
+            resumeMovie = video && !video.paused;
+            video?.pause();
+        } else if (resumeMovie) video?.play().catch(() => {});
+        syncPanels();
+    };
+    html.classList.add('dg');
+    styleViewer(prefs);
+    refresh();
+    connectWindow();
+}
+
+// The original age check is handled exclusively by the site. Its player only
+// mounts once the viewer has passed the gate.
+function attach() {
+    if (!document.querySelector('#content .rp-ui') || document.querySelector('[class*="AgeGate__Overlay"]')) return false;
+    mount();
+    return true;
+}
+function start() {
+    const style = document.createElement('style');
+    style.textContent = siteStyle;
+    document.head.append(style);
+    // Theme only. The site owns the form, validation and stored result.
+    const html = document.documentElement;
+    const logo = layout.match(/src="(data:image\/png;base64,[A-Za-z0-9+/=]+)"/);
+    if (logo) html.style.setProperty('--dg-avatar', 'url("' + logo[1] + '")');
+    try { if (localStorage.getItem(guideKey) !== '1') showGuide(); } catch { showGuide(); }
+    if (attach()) return;
+    if (window.dgWindow) {
+        window.dgWindow.onmessage = event => {
+            const state = JSON.parse(event.data);
+            if (state.tap) return;
+            html.classList.toggle('dg-day', state.light);
+            for (const [name,color] of Object.entries(state.colors)) {
+                html.style.setProperty('--dg-' + name, color);
+            }
+        };
+        window.dgWindow.postMessage('ready');
+    }
+    const observer = new MutationObserver(() => { if (attach()) observer.disconnect(); });
+    observer.observe(document.body, {subtree:true, childList:true});
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once:true});
+else start();
