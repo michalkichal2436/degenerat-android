@@ -13,7 +13,7 @@ Nieoficjalna aplikacja widza dla [degenerat.pl](https://degenerat.pl/). Oglądaj
   <img src="docs/screenshots/pion-ciemny.png" width="32%" alt="Ekran główny w trybie ciemnym">
   <img src="docs/screenshots/ustawienia-filmu.png" width="32%" alt="Ustawienia jakości, głośności i powiększenia filmu">
 </p>
-
+Zrzuty ekranu zostały wykonane na urządzeniu w rozdzielczości 1080 x 2400 px
 ![Widok poziomy z kamerką i czatem po prawej stronie](docs/screenshots/poziom-ciemny.png)
 
 ## Instalacja i obsługa
