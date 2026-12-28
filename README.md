@@ -8,23 +8,13 @@ Nieoficjalna aplikacja widza dla [degenerat.pl](https://degenerat.pl/). Oglądaj
 
 ## Zrzuty ekranu
 
-<table>
-  <thead>
-    <tr><th>Tryb jasny</th><th>Tryb ciemny</th></tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center"><img src="docs/screenshots/pion-jasny.png" width="234" alt="Pion, tryb jasny. Kamerka i statystyki między filmem a czatem."></td>
-      <td align="center"><img src="docs/screenshots/pion-ciemny.png" width="234" alt="Pion, tryb ciemny. Kamerka i statystyki między filmem a czatem."></td>
-    </tr>
-    <tr>
-      <td align="center"><img src="docs/screenshots/poziom-jasny.png" width="440" alt="Poziom, tryb jasny. Kamerka i czat po prawej stronie filmu."></td>
-      <td align="center"><img src="docs/screenshots/poziom-ciemny.png" width="440" alt="Poziom, tryb ciemny. Kamerka i czat po prawej stronie filmu."></td>
-    </tr>
-  </tbody>
-</table>
+<p align="center">
+  <img src="docs/screenshots/pion-jasny.png" width="32%" alt="Ekran główny w trybie jasnym">
+  <img src="docs/screenshots/pion-ciemny.png" width="32%" alt="Ekran główny w trybie ciemnym">
+  <img src="docs/screenshots/ustawienia-filmu.png" width="32%" alt="Ustawienia jakości, głośności i powiększenia filmu">
+</p>
 
-Widok przed seansem z przykładowym czatem, statystykami i planszą w oknie kamerki.
+![Widok poziomy z kamerką i czatem po prawej stronie](docs/screenshots/poziom-ciemny.png)
 
 ## Instalacja i obsługa
 
