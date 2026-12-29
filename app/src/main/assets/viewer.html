@@ -72,10 +72,11 @@
    <div id="camPage" hidden>
     <section class="block" id="camExtras">
       <div id="camRange"></div>
+      <small class="note">W pionie duża kamerka i statystyki mogą ułożyć się jedna pod drugą. W poziomie rozmiar zależy od szerokości panelu. Aplikacja zostawia miejsce na czat.</small>
       <label class="line switch"><span>Pokaż statystyki</span><input id="showStats" type="checkbox" role="switch"></label>
     <label id="swapRow" class="line switch">
       <svg viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>
-      <span>Kamerka po lewej</span><input id="swap" type="checkbox" role="switch">
+      <span>Zamień miejscami ze statystykami</span><input id="swap" type="checkbox" role="switch">
     </label>
     </section>
    </div>
@@ -90,6 +91,7 @@
       <small class="note">Oddziel loginy spacją, przecinkiem lub nową linią. Wiadomości znikną tylko u Ciebie.</small>
     </section>
     <div id="chatInfo">
+      <label id="roomChatRow" class="line switch"><span>Kanał ze strony</span><input id="roomChat" type="checkbox" role="switch"></label>
       <div class="chatStatus">
         <span id="connection"></span>
         <a id="openChat">Otwórz kanał <svg viewBox="0 0 24 24"><path d="M6 18 18 6H8m10 0v10"/></svg></a>

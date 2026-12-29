@@ -56,6 +56,21 @@ window.addEventListener('load', async () => {
         }
         tap('save');
     }
+    if (runTests) {
+        const portrait = innerWidth < innerHeight;
+        const cam = ui('camBox').firstChild;
+        const size = () => ui('camBox').getBoundingClientRect().width;
+        const initial = size(), rail = ui('chat').clientWidth;
+        const slider = ui(portrait ? 'camPortrait' : 'camLandscape');
+        tap('settings');
+        slider.value = portrait ? 35 : 60;
+        slider.oninput();
+        check(size() < initial && ui('chat').clientWidth === rail, 'resize camera independently');
+        tap('cancel');
+        check(size() === initial && cam === ui('camBox').firstChild, 'cancel camera resize without restart');
+        const top = ui('film').getBoundingClientRect().top;
+        check(portrait ? top >= 36 : top === 0, 'top inset in portrait only');
+    }
     if (runTests && innerWidth < innerHeight) {
         const cam = ui('camBox').firstChild;
         const stats = () => ui('stats').getBoundingClientRect();

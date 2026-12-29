@@ -58,6 +58,13 @@ public abstract class ViewerActivity extends Activity {
                 publish();
                 return WindowInsets.CONSUMED;
             });
+        } else if (Build.VERSION.SDK_INT >= 28) {
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.view.DisplayCutout cut = insets.getDisplayCutout();
+                cutTop = cut == null ? 0 : cut.getSafeInsetTop();
+                publish();
+                return insets;
+            });
         }
         setContentView(root);
         applyWindow();

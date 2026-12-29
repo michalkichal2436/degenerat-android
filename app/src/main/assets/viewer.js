@@ -1,4 +1,5 @@
-const defaults = {volume: 60, camLeft: false, camVolume: 60, showStats:true, amoled:false,
+const defaultChat = 'demonzz1';
+const defaults = {volume: 60, camLeft: false, camVolume: 60, camPortrait: 50, camLandscape: 100, showStats:true, amoled:false,
     textSize:14, spacing:4, emoteSize:28, rail:21.416667, fill:true, zoom:100,
     muteBot:true, muteStream:true, muted:'', cam: {enabled: true, mode: 'auto', name: ''},
     chat: {enabled: true, mode: 'auto', name: ''}};
@@ -73,6 +74,10 @@ function resolveSource(type, setting) {
     const mode = auto ? (room.forcedChatType === 'kick' ? 'kick' : 'twitch') : setting.mode;
     if (!['twitch', 'kick'].includes(mode)) return null;
     const suggested = parseChannel(room[mode + 'ChatChannel'] || room.chatChannel) || camera;
+    if (type === 'chat') {
+        const selected = auto ? (setting.fromRoom && suggested) : parseChannel(setting.name);
+        return {mode, name: selected?.name || defaultChat};
+    }
     const source = (!auto && parseChannel(setting.name)) || suggested;
     return source && {mode, name: source.name};
 }
@@ -258,6 +263,13 @@ function mount() {
         name.setAttribute('aria-label', title + ' – nazwa kanału');
         const note = section.querySelector('.note');
         const buttons = section.querySelectorAll('.choice button');
+        if (type === 'chat') {
+            buttons[0].textContent = 'Auto';
+            ui('roomChat').onchange = () => {
+                draft.chat.fromRoom = ui('roomChat').checked;
+                render();
+            };
+        }
         function render() {
             const setting = draft[type];
             const auto = setting.mode === 'auto';
@@ -265,15 +277,29 @@ function mount() {
             section.querySelector('.detail').hidden = !setting.enabled;
             name.parentNode.hidden = auto;
             name.value = setting.name;
-            name.placeholder = 'Nazwa kanału lub link';
+            name.placeholder = type === 'chat' ? defaultChat : 'Nazwa kanału lub link';
+            if (type === 'chat') {
+                ui('roomChatRow').hidden = !auto;
+                ui('roomChat').checked = !!setting.fromRoom;
+            }
             buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === setting.mode)));
             const current = resolveSource(type, setting);
             note.classList.remove('error');
             note.textContent = auto ? (current ? platformName(current.mode) + ' · ' + current.name : 'Serwis nie podał kanału.')
-                : 'Puste pole przywraca kanał z serwisu.';
+                : type === 'chat' ? 'Puste pole przywraca kanał ' + defaultChat + '.' : 'Puste pole przywraca kanał z serwisu.';
         }
         enable.onchange = () => { draft[type].enabled = enable.checked; render(); };
-        buttons.forEach(b => b.onclick = () => { draft[type].mode = b.dataset.value; render(); });
+        buttons.forEach(b => b.onclick = () => {
+            const setting = draft[type];
+            const next = b.dataset.value;
+            if (type === 'chat' && next !== setting.mode) {
+                setting.names ??= {};
+                if (setting.mode !== 'auto') setting.names[setting.mode] = setting.name;
+                setting.name = setting.names[next] || '';
+            }
+            setting.mode = next;
+            render();
+        });
         name.oninput = () => { draft[type].name = name.value; };
         controls[type] = {section, render, name, note};
         ui(type + 'Page').prepend(section);
@@ -314,6 +340,10 @@ function mount() {
         html.classList.toggle('dg-fill', settings.fill);
         html.style.setProperty('--dg-zoom', settings.zoom / 100);
         viewer.style.setProperty('--rail', settings.rail + 'vw');
+        viewer.style.setProperty('--cam-portrait', settings.camPortrait + '%');
+        viewer.style.setProperty('--cam-landscape', settings.camLandscape + '%');
+        viewer.style.setProperty('--cam-floating', settings.rail * settings.camLandscape / 100 + 'vw');
+        viewer.classList.toggle('largeCam', settings.camPortrait > 55);
         viewer.style.setProperty('--font', settings.textSize + 'px');
         viewer.style.setProperty('--gap', settings.spacing + 'px');
         viewer.style.setProperty('--emote', settings.emoteSize + 'px');
@@ -463,7 +493,11 @@ function mount() {
                     first = false;
                     wide = state.wide;
                     theater(wide);
-                } else orientation(state.wide);
+                } else {
+                    orientation(state.wide);
+                    // A change of cutout can move the movie without resizing it.
+                    position();
+                }
             };
             window.dgWindow.postMessage('ready');
         } else {

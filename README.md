@@ -4,7 +4,7 @@
 
 Nieoficjalna aplikacja widza dla [degenerat.pl](https://degenerat.pl/). Oglądaj wspólny seans z kamerką streamera oraz czatem. Źródła czatu i kamerki możesz wybrać niezależnie. Do działania potrzebne są Android 8.0 lub nowszy, aktualny Android System WebView lub Chrome oraz połączenie z internetem.
 
-**[Pobierz APK 1.0](https://github.com/michalkichal2436/degenerat-android/releases/download/v1.0/Degenerat-v1.0.apk)** · [Informacje i suma kontrolna](docs/RELEASE-1.0.md) · [Budowanie i testy](CONTRIBUTING.md) · [Instrukcja obsługi](#instalacja-i-obsługa)
+**[Pobierz APK 1.1](https://github.com/michalkichal2436/degenerat-android/releases/download/v1.1/Degenerat-v1.1.apk)** · [Informacje i suma kontrolna](docs/RELEASE-1.1.md) · [Budowanie i testy](CONTRIBUTING.md) · [Instrukcja obsługi](#instalacja-i-obsługa)
 
 ## Zrzuty ekranu
 
@@ -20,22 +20,22 @@ Zrzuty ekranu zostały wykonane na urządzeniu w rozdzielczości 1080 x 2400 px
 
 ## Instalacja i obsługa
 
-Pobierz `Degenerat-v1.0.apk` z sekcji **Releases**. Jeśli masz wcześniejszą wersję testową z tego projektu, wybierz **Aktualizuj**. Możesz również [zbudować aplikację ze źródeł](CONTRIBUTING.md).
+Pobierz `Degenerat-v1.1.apk` z sekcji **Releases**. Jeśli masz wersję 1.0, wybierz **Aktualizuj**. Możesz również [zbudować aplikację ze źródeł](CONTRIBUTING.md).
 
-1. Przenieś `Degenerat-v1.0.apk` na telefon i otwórz plik. Jeśli Android poprosi o zgodę na instalowanie z tego źródła, zezwól tylko wybranej aplikacji na czas instalacji.
+1. Przenieś `Degenerat-v1.1.apk` na telefon i otwórz plik. Jeśli Android poprosi o zgodę na instalowanie z tego źródła, zezwól tylko wybranej aplikacji na czas instalacji.
 2. Przy pierwszym uruchomieniu serwis wyświetla własny formularz weryfikacji wieku. Jest przeznaczony dla osób pełnoletnich.
 3. Przy starcie pojawia się [instrukcja](docs/guide-1.0.png). Zaznacz **Nie wyświetlaj ponownie** i stuknij **Rozumiem**, aby pominąć ją przy kolejnych uruchomieniach. Instrukcję możesz otworzyć ponownie w sekcji **Wygląd**.
 4. **Stuknij dwukrotnie w film**, również podczas oczekiwania na seans. Sterowanie zniknie po 3,5 sekundy lub po kolejnym podwójnym stuknięciu. Koło zębate otwiera ustawienia. Wybierz **Gotowe**, żeby zapisać zmiany, lub zamknij okno krzyżykiem, żeby je anulować.
-5. Aplikacja działa od krawędzi do krawędzi. W poziomie kamerka i czat są po prawej. Przycisk **Sam film** ukrywa panel i wyłącza dźwięk kamerki. **Z panelem** przywraca poprzedni układ. Paski systemowe można przywołać gestem od krawędzi.
+5. W pionie aplikacja zostawia nad filmem co najmniej 36 dp na wycięcie ekranu. W poziomie film sięga górnej krawędzi, a kamerka i czat są po prawej. Przycisk **Sam film** ukrywa panel i wyłącza dźwięk kamerki. **Z panelem** przywraca poprzedni układ. Paski systemowe można przywołać gestem od krawędzi.
 
 ## Ustawienia
 
 - **Film** pozwala zmieniać jakość udostępnioną dla materiału, głośność i kadrowanie. Opcja **Wypełnij ekran** domyślnie powiększa wideo HTML5 bez rozciągania, co może przyciąć krawędzie obrazu. Jeżeli w samym nagraniu są czarne pasy, użyj powiększenia od 100 do 175%. Aby zobaczyć cały kadr, wyłącz wypełnienie i ustaw 100%. Odtwarzacze w ramkach mogą stosować własne proporcje obrazu.
-- **Kamerka** pozwala włączyć albo wyłączyć transmisję, wybrać kanał, zmienić głośność niezależnie od filmu i ukryć statystyki. Przełącznik **Kamerka po lewej** zamienia ją miejscami ze statystykami.
+- **Kamerka** pozwala wybrać kanał, wyłączyć transmisję, zmienić głośność, zamienić kamerkę miejscami ze statystykami lub je ukryć. Szerokość ustawisz osobno w pionie (30–100% dostępnego miejsca) i w poziomie (40–100% panelu czatu). Aplikacja zachowuje proporcje obrazu i ogranicza rozmiar, gdy brakuje miejsca na czat.
 - **Czat** pozwala wybrać kanał, wyłączyć czat i dostosować tekst, odstępy oraz emotki. Domyślnie ukrywane są wiadomości od demonzzbot i StreamElements na Twitchu. Oba filtry można wyłączyć osobno. Własne loginy oddziel spacjami, przecinkami lub nowymi liniami. Wielkość liter i początkowy znak @ nie mają znaczenia. Filtr działa wyłącznie w aplikacji.
 - **Wygląd** umożliwia włączenie czarnego tła AMOLED, zmianę szerokości panelu czatu z kamerką w poziomie od 15 do 45% oraz otwarcie instrukcji. Bez trybu AMOLED aplikacja używa motywu telefonu i kolorów Material You od Androida 12.
 
-Wybór źródła kamerki i czatu działa niezależnie. Opcja **Ze strony** podąża za ustawieniami sali, a **Twitch** i **Kick** pozwalają wpisać nazwę lub wkleić adres kanału. Puste pole przywraca kanał danej platformy wskazany przez serwis.
+Domyślny czat na Twitchu i Kicku to **demonzz1**. Tryb **Auto** dobiera platformę według ustawień sali. Aby pobierać z niej również nazwę kanału, włącz **Kanał ze strony**. Możesz też wybrać **Twitch** lub **Kick** i wpisać własny kanał lub wkleić link. Puste pole przywraca czat demonzz1. Kamerka ma niezależne ustawienia.
 
 ## Statystyki i kamerka
 

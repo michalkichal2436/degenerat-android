@@ -47,15 +47,23 @@ test('Rozpoznawanie nazw i adresów, odrzucanie obcych domen', () => {
     }
 });
 
-test('Zmiany domyślnych kanałów nie nadpisują wyboru widza', () => {
+test('Oba czaty domyślnie używają demonzz1, a wybór kanału ze strony jest opcjonalny', () => {
     const app = viewer();
     app.announcement('get-initial-state', {camChannel:'kick.com/abc', chatChannel:'xyz', playlist: []});
     const auto = {enabled:true,mode:'auto'};
     assert.equal(app.resolveSource('cam',auto).mode, 'kick');
-    assert.equal(app.resolveSource('chat',auto).name, 'xyz');
+    assert.equal(app.resolveSource('chat',auto).mode, 'twitch');
+    assert.equal(app.resolveSource('chat',auto).name, 'demonzz1');
+    assert.equal(app.resolveSource('chat',{...auto,fromRoom:true}).name, 'xyz');
     app.announcement('get-kick-chat-channel','def');
     app.announcement('get-forced-chat-type','kick');
-    assert.equal(app.resolveSource('chat',auto).name, 'def');
+    assert.equal(app.resolveSource('chat',auto).mode, 'kick');
+    assert.equal(app.resolveSource('chat',auto).name, 'demonzz1');
+    assert.equal(app.resolveSource('chat',{...auto,fromRoom:true}).name, 'def');
+    for (const mode of ['kick','twitch']) {
+        assert.equal(app.resolveSource('chat',{enabled:true,mode,name:''}).name, 'demonzz1');
+        assert.equal(app.resolveSource('chat',{enabled:true,mode,name:'other'}).name, 'other');
+    }
     const custom = {enabled:true,mode:'twitch',name:'other'};
     assert.equal(app.resolveSource('chat',custom).name, 'other');
     assert.equal(app.resolveSource('chat',{...custom,enabled:false}), null);

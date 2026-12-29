@@ -25,7 +25,11 @@ button,a { display: inline-flex; align-items: center; justify-content: center; m
 button:active,a:active { background: var(--raised); border-radius: 12px; transform: scale(.96) }
 button:focus-visible,a:focus-visible { outline: 2px solid var(--accent) }
 #sidebar,#blank,#shade,#tools { pointer-events: auto }
-#viewer { height: 100%; display: grid; grid-template-rows: min(56.25vw, 48vh) minmax(0,1fr); grid-template-columns: minmax(0,1fr) }
+#viewer { --film-height: min(56.25vw, 48vh); height: 100%; display: grid; grid-template-rows: var(--film-height) minmax(0,1fr); grid-template-columns: minmax(0,1fr) }
+#viewer:not(.cinema) { --top-gap: max(36px, var(--safe-top)); padding-top: var(--top-gap) }
+#viewer:not(.cinema)::before {
+    content: ""; position: absolute; inset: 0 0 auto; height: var(--top-gap); background: #000;
+}
 .logo { height: 40px; width: 59px; object-fit: contain }
 #film { min-height: 0; position: relative }
 #blank {
@@ -44,10 +48,35 @@ h2,p { margin: 0 }
 #retry { font-size: 14px; color: var(--accent) }
 #sidebar { display: flex; flex-direction: column; background: var(--base); min-height: 0; min-width: 0 }
 #camRow {
-    flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center;
+    --camera-column: calc(var(--cam-portrait, 50%) - 3px);
+    flex: none; display: grid; grid-template-columns: minmax(0,1fr) var(--camera-column); align-items: center;
     margin: 8px; padding: 6px; border-radius: 24px; background: var(--card); gap: 6px;
 }
+#camRow.reversed { grid-template-columns: var(--camera-column) minmax(0,1fr) }
 #camRow.reversed #camBox { order: -1 }
+/* Reserve space for chat and the two-row stats block on short portrait screens. */
+#viewer:not(.cinema):not(.noChat) #camRow {
+    --available: calc(100vh - var(--top-gap) - var(--film-height));
+}
+#viewer:not(.cinema):not(.noChat) .noStats #camBox {
+    max-width: max(90px, calc((var(--available) - 96px) * 16 / 9));
+}
+@media (max-aspect-ratio: 3/4) {
+    #viewer.largeCam:not(.cinema) #camRow:not(.noStats) { grid-template-columns: minmax(0, 1fr) }
+    #viewer.largeCam:not(.cinema) #camBox { width: var(--cam-portrait); margin: auto }
+    #viewer.largeCam:not(.cinema):not(.noChat) #camRow:not(.noStats) #camBox {
+        max-width: max(90px, calc((var(--available) - 182px) * 16 / 9));
+    }
+    #viewer.largeCam:not(.cinema) #stats {
+        display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); height: auto; column-gap: 12px;
+    }
+}
+@media not all and (max-aspect-ratio: 3/4) {
+    #viewer:not(.cinema) #camRow {
+        --camera-column: min(calc(var(--cam-portrait) - 3px), calc(100% - 148px),
+            max(90px, calc((var(--available, 100vh) - 110px) * 16 / 9)));
+    }
+}
 #camBox { width: 100%; aspect-ratio: 16 / 9; position: relative; background: black; border-radius: 18px; overflow: hidden }
 #camBox iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; width: 640px; height: 360px }
 #stats {
@@ -103,8 +132,8 @@ h2,p { margin: 0 }
 #viewer.noChat { grid-template-rows: minmax(0,1fr) auto }
 #viewer.noChat #camRow { max-width: min(100%, 96vh); width: calc(100% - 16px); align-self: center }
 #viewer:not(.cinema) #camRow.noStats { display: block; padding: 0; margin: 0; background: black; border-radius: 0 }
-#viewer:not(.cinema) .noStats #camBox { width: min(100%, 50vh); margin: auto; border-radius: 0 }
-#viewer.noChat:not(.cinema) .noStats #camBox { width: min(100%, 48vh) }
+#viewer:not(.cinema) .noStats #camBox { width: var(--cam-portrait, 50%); margin: auto; border-radius: 0 }
+#viewer.noChat:not(.cinema) #camBox { max-width: 62vh }
 #viewer.noChat:not(.cinema) #camRow.noStats { width: 100%; max-width: none }
 /* Fullscreen keeps the video canvas flush with the display, including the cutout. */
 #viewer.cinema {
@@ -117,10 +146,11 @@ h2,p { margin: 0 }
 .cinema:not(.split) #sidebar,.cinema #stats { display: none }
 .cinema #sidebar { grid-column: 2; grid-row: 1; border: 0; background: #161519 }
 .cinema #camRow { display: block; padding: 0; margin: 0; border-radius: 0; background: #000 }
-#viewer.cinema #camBox { width: 100%; aspect-ratio: 16/9; border-radius: 0 }
+#viewer.cinema #camBox { width: var(--cam-landscape, 100%); margin: auto; border-radius: 0 }
+#viewer.cinema.noChat #camBox { width: 100% }
 #viewer.cinema.noChat { grid-template-columns: minmax(0, 1fr) }
 #viewer.cinema.noChat #sidebar {
-    position: absolute; top: 0; right: 0; width: var(--rail,21.416667vw);
+    position: absolute; top: 0; right: 0; width: var(--cam-floating,21.416667vw);
     grid-column: auto; grid-row: auto; justify-content: flex-start; background: black;
 }
 .cinema #feed { padding: 0 10px 6px 12px }
@@ -131,6 +161,7 @@ h2,p { margin: 0 }
     box-shadow: 0 3px 12px #0003; animation: appear .22s ease-out;
 }
 #tools button { color: inherit; gap: 6px; font-weight: 550; font-size: 13px }
+#viewer:not(.cinema) + #tools { top: calc(max(36px, var(--safe-top)) + 8px) }
 #tools button span { padding-right: 6px }
 #tools button:has(span) { padding: 0 8px 0 12px; background: #3b3941 }
 #tools button[aria-pressed=true] { background: var(--accent); color: var(--on-accent) }

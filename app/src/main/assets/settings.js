@@ -1,6 +1,8 @@
 const ranges = {
     zoom: ['zoomRange', 'Powiększenie filmu', 100, 175, '%', 5],
     camVolume: ['camRange', 'Głośność kamerki', 0, 100, '%'],
+    camPortrait: ['camRange', 'Szerokość w pionie', 30, 100, '%', 5],
+    camLandscape: ['camRange', 'Szerokość w poziomie', 40, 100, '%', 5],
     textSize: ['chatRanges', 'Rozmiar tekstu', 10, 24, ' px'],
     spacing: ['chatRanges', 'Odstęp między liniami', 0, 16, ' px'],
     emoteSize: ['chatRanges', 'Rozmiar emotek', 16, 60, ' px'],
