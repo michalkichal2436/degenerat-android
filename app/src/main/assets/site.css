@@ -42,6 +42,7 @@ html.dg,html.dg body { margin: 0 !important; height: 100%; overflow: hidden !imp
     padding-right: max(8px, var(--cut-right,0px)) !important;
 }
 .dg .rp-ui { --player-theme: var(--dg-accent, #d0bcff) }
+.dg.dg-pip .rp-ui__controls { display: none !important }
 
 /* Preserve the original sign-in flow and date picker. */
 [class*="AgeGate__Overlay"] {

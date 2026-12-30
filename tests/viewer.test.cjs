@@ -9,7 +9,7 @@ function viewer() {
         localStorage: {getItem() {}, setItem() {}},
         window: {WebSocket: class {}},
         document: {readyState:'loading', addEventListener() {}},
-        AbortController, setTimeout, clearTimeout, setInterval, clearInterval
+        URL, AbortController, setTimeout, clearTimeout, setInterval, clearInterval
     });
     for (const script of ['emotes', 'chat', 'stats', 'viewer']) {
         const name = path.join(__dirname, '../app/src/main/assets', script + '.js');
@@ -17,6 +17,48 @@ function viewer() {
     }
     return context;
 }
+
+test('Linki w czacie zachowują adres, emoji i znaki interpunkcyjne', () => {
+    const app = viewer();
+    const parts = app.messageParts({text:'😀 (https://example.org/a_(b)?x=1&y=2), www.example.com! Kappa',
+        emotes:'25:56-60'}, new Map());
+    const links = parts.filter(p => p.href);
+    assert.equal(links.length,2);
+    assert.equal(links[0].href,'https://example.org/a_(b)?x=1&y=2');
+    assert.equal(links[1].href,'https://www.example.com/');
+    assert.equal(parts[parts.indexOf(links[0])+1], '),');
+    assert.equal(parts.at(-1).code, 'Kappa');
+    for (const raw of ['javascript:alert(1)','file:///tmp/x','intent://test','data:text/html,test',
+        'https://someone@example.com','//example.org','https://']) assert.equal(app.webLink(raw),null);
+});
+
+test('Miniatury są ograniczone do obsługiwanych adresów i nie zmieniają celu kliknięcia', () => {
+    const app = viewer();
+    const source = s => app.previewSource(app.webLink(s));
+    assert.equal(source('https://imgur.com/a/AbC123?share=xyz'),'https://dg-preview.invalid/imgur/a/AbC123');
+    assert.equal(source('kappalol.com/AbC123'),'https://kappalol.com/AbC123');
+    assert.equal(source('prnt.sc/abc_-123'),'https://dg-preview.invalid/lightshot/abc_-123');
+    assert.equal(source('prntscr.com/ABC123'),'https://dg-preview.invalid/lightshot/ABC123');
+    assert.equal(source('https://i.imgur.com/test.png'), 'https://i.imgur.com/test.png');
+    assert.equal(source('image.prntscr.com/image/test.png'), 'https://image.prntscr.com/image/test.png');
+    for (const url of ['imgur.com.example.org/a/abc','imgur.com/a/abc/def','https://app.prntscr.com/en/index.html',
+        'https://kappalol.com:8443/abc','https://example.org/file.jpg','https://imgur.com/a/abc%2Fdef'])
+        assert.equal(source(url),null);
+    const text='https://imgur.com/a/AbC123?share=xyz';
+    assert.equal(app.messageParts({text},new Map())[0].href,text);
+});
+
+test('Szybkie układy są niezależne od zapisanych ustawień', () => {
+    const app = viewer();
+    const settings = {chat:{mode:'kick',name:'abcd',enabled:false},cam:{mode:'twitch',name:'def',enabled:true}};
+    assert.equal(app.panelSources(settings,'saved').chat,null);
+    assert.equal(app.panelSources(settings,'chat').cam,null);
+    assert.equal(app.panelSources(settings,'chat').chat.name,'abcd');
+    assert.equal(app.panelSources(settings,'camera').chat,null);
+    assert.equal(app.panelSources(settings,'full').cam.name,'def');
+    assert.equal(app.panelSources(settings,'full').chat.mode,'kick');
+    assert.equal(settings.chat.enabled,false);
+});
 
 test('Filtr Twitch porównuje pełne loginy niezależnie od wielkości liter', () => {
     const app = viewer();
@@ -89,6 +131,8 @@ test('7TV obsługuje aliasy i nakładki, a BTTV zestawy współdzielone', () => 
     const better = app.betterSet({sharedEmotes:[{id:'bb',code:'Dance',animated:true}]});
     assert.equal(seven.size,1);
     assert.equal(seven.get('alias').overlay,true);
+    assert.equal(seven.get('alias').page,'https://7tv.app/emotes/xx');
+    assert.equal(better.get('Dance').page,'https://betterttv.com/emotes/bb');
     const parts = app.messageParts({kick:true,text:'Dance alias [emote:42:Hi] Dance!'}, new Map([...better,...seven]));
     assert.equal(parts[0].provider,'BetterTTV');
     assert.equal(parts[2].provider,'7TV');

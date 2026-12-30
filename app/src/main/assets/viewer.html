@@ -40,9 +40,25 @@
     </section>
   </div>
 </main>
-<div id="tools" hidden>
+<div id="tools" role="group" aria-label="Szybkie opcje" hidden>
   <button id="solo" aria-label="Pokaż tylko film"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M15.5 5v14M16 11h5"/></svg><span>Sam film</span></button>
   <button id="settings" aria-label="Ustawienia"><svg><use href="#gear"/></svg></button>
+  <button id="onlyCam" class="wideTool" aria-label="Film z samą kamerką"><svg><use href="#camera"/></svg></button>
+  <button id="corner" class="wideTool" aria-label="Zmień róg kamerki"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><rect id="cornerMark" x="13" y="6" width="6" height="4" rx="1" fill="currentColor"/></svg></button>
+  <button id="onlyChat" class="wideTool" aria-label="Film z samym czatem"><svg><use href="#talk"/></svg></button>
+  <button id="chatSide" class="wideTool" aria-label="Zmień stronę czatu"><svg viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg></button>
+  <button id="mix" class="wideTool" aria-label="Głośność filmu i kamerki" aria-controls="mixer"><svg viewBox="0 0 24 24"><path d="M6 3v9m0 5v4M18 3v3m0 5v10"/><rect x="3" y="12" width="6" height="5" rx="2"/><rect x="15" y="6" width="6" height="5" rx="2"/></svg></button>
+  <button id="widthTool" class="wideTool" aria-label="Szerokość panelu" aria-controls="railTool"><svg viewBox="0 0 24 24"><path d="M2 5v14M22 5v14M5 12h14M9 8l-4 4 4 4m6-8 4 4-4 4"/></svg></button>
+  <button id="fillTool" class="wideTool" aria-label="Wypełnij ekran"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6M4 4l6 6m4 4 6 6M4 20l6-6m4-4 6-6"/></svg></button>
+  <button id="pip" aria-label="Obraz w obrazie" hidden><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor"/><path d="m5 7 3 3"/></svg></button>
+  <div id="mixer" class="quickPanel" hidden>
+    <label>Film<input id="quickFilm" type="range" min="0" max="100" aria-label="Głośność filmu"><output id="filmLevel"></output></label>
+    <label>Kamera<input id="quickCam" type="range" min="0" max="100" aria-label="Głośność kamerki"><output id="camLevel"></output></label>
+  </div>
+  <div id="railTool" class="quickPanel" hidden>
+    <label>Szerokość panelu <output id="railLevel"></output><input id="quickRail" type="range" min="15" max="45" aria-label="Szerokość panelu"></label>
+  </div>
+  <output id="quickHint" aria-live="polite" hidden></output>
 </div>
 <div id="shade" hidden>
  <form id="sheet" role="dialog" aria-modal="true" aria-labelledby="title">
@@ -67,6 +83,10 @@
       <label class="line switch"><span>Wypełnij ekran</span><input id="fill" type="checkbox" role="switch"></label>
       <small class="note">Wideo zachowa proporcje. Krawędzie kadru mogą zostać przycięte.</small>
       <div id="zoomRange"></div>
+    </section>
+    <section class="block" id="pipOptions" hidden>
+      <label class="line switch"><span>Automatyczny obraz w obrazie</span><input id="autoPip" type="checkbox" role="switch"></label>
+      <small class="note">Po wyjściu z aplikacji film pozostanie w małym oknie. Możesz też uruchomić je ikoną odtwarzacza.</small>
     </section>
    </div>
    <div id="camPage" hidden>
@@ -134,7 +154,9 @@
  <dialog aria-labelledby="welcome">
    <div class="welcomeTitle"><img class="logo" src="data:image/png;base64,APP_ICON_DATA" alt=""><h2 id="welcome">Jak oglądać?</h2></div>
    <p><b>Stuknij dwa razy w film</b>, żeby pokazać sterowanie. Koło zębate otwiera ustawienia.</p>
-   <p><b>Obróć telefon</b>, aby przenieść czat i kamerkę na bok. Wybierz „Sam film”, aby je schować.</p>
+   <p><b>W poziomie</b> stuknij film dwa razy. Po lewej wybierzesz układ, róg kamerki, stronę i szerokość czatu, głośność oraz wypełnienie ekranu. Pierwsza ikona przełącza między samym filmem a pełnym panelem.</p>
+   <p><b>Obraz w obrazie</b> otwiera sam film w małym oknie, jeśli telefon obsługuje tę funkcję.</p>
+   <p>Stuknij link, miniaturę lub emotkę na czacie, aby otworzyć ją w przeglądarce.</p>
    <p><b>Stuknij statystyki</b>, aby odświeżyć widownię i emotki. W ustawieniach czatu możesz wyciszyć użytkowników.</p>
    <label class="line"><input type="checkbox">Nie wyświetlaj ponownie</label>
    <button type="button">Rozumiem</button>

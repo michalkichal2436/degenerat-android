@@ -4,7 +4,7 @@
 
 Nieoficjalna aplikacja widza dla [degenerat.pl](https://degenerat.pl/). Oglądaj wspólny seans z kamerką streamera oraz czatem. Źródła czatu i kamerki możesz wybrać niezależnie. Do działania potrzebne są Android 8.0 lub nowszy, aktualny Android System WebView lub Chrome oraz połączenie z internetem.
 
-**[Pobierz APK 1.1](https://github.com/michalkichal2436/degenerat-android/releases/download/v1.1/Degenerat-v1.1.apk)** · [Informacje i suma kontrolna](docs/RELEASE-1.1.md) · [Budowanie i testy](CONTRIBUTING.md) · [Instrukcja obsługi](#instalacja-i-obsługa)
+**[Pobierz APK 1.2](https://github.com/michalkichal2436/degenerat-android/releases/download/v1.2/Degenerat-v1.2.apk)** · [Informacje i suma kontrolna](docs/RELEASE-1.2.md) · [Budowanie i testy](CONTRIBUTING.md) · [Instrukcja obsługi](#instalacja-i-obsługa)
 
 ## Zrzuty ekranu
 
@@ -20,13 +20,25 @@ Zrzuty ekranu zostały wykonane na urządzeniu w rozdzielczości 1080 x 2400 px
 
 ## Instalacja i obsługa
 
-Pobierz `Degenerat-v1.1.apk` z sekcji **Releases**. Jeśli masz wersję 1.0, wybierz **Aktualizuj**. Możesz również [zbudować aplikację ze źródeł](CONTRIBUTING.md).
+Pobierz `Degenerat-v1.2.apk` z sekcji **Releases**. Jeśli masz wersję 1.0 lub 1.1, wybierz **Aktualizuj**. Możesz również [zbudować aplikację ze źródeł](CONTRIBUTING.md).
 
-1. Przenieś `Degenerat-v1.1.apk` na telefon i otwórz plik. Jeśli Android poprosi o zgodę na instalowanie z tego źródła, zezwól tylko wybranej aplikacji na czas instalacji.
+1. Przenieś `Degenerat-v1.2.apk` na telefon i otwórz plik. Jeśli Android poprosi o zgodę na instalowanie z tego źródła, zezwól tylko wybranej aplikacji na czas instalacji.
 2. Przy pierwszym uruchomieniu serwis wyświetla własny formularz weryfikacji wieku. Jest przeznaczony dla osób pełnoletnich.
 3. Przy starcie pojawia się [instrukcja](docs/guide-1.0.png). Zaznacz **Nie wyświetlaj ponownie** i stuknij **Rozumiem**, aby pominąć ją przy kolejnych uruchomieniach. Instrukcję możesz otworzyć ponownie w sekcji **Wygląd**.
 4. **Stuknij dwukrotnie w film**, również podczas oczekiwania na seans. Sterowanie zniknie po 3,5 sekundy lub po kolejnym podwójnym stuknięciu. Koło zębate otwiera ustawienia. Wybierz **Gotowe**, żeby zapisać zmiany, lub zamknij okno krzyżykiem, żeby je anulować.
-5. W pionie aplikacja zostawia nad filmem co najmniej 36 dp na wycięcie ekranu. W poziomie film sięga górnej krawędzi, a kamerka i czat są po prawej. Przycisk **Sam film** ukrywa panel i wyłącza dźwięk kamerki. **Z panelem** przywraca poprzedni układ. Paski systemowe można przywołać gestem od krawędzi.
+5. W pionie aplikacja zostawia nad filmem co najmniej 36 dp na wycięcie ekranu. W poziomie film sięga górnej krawędzi, a kamerka i czat są domyślnie po prawej. Pierwsza ikona ukrywa panel i wyłącza dźwięk kamerki. Ponowne stuknięcie przywraca kamerkę i czat. Paski systemowe można przywołać gestem od krawędzi.
+
+## Nowości w wersji 1.2
+
+W poziomie **stuknij dwukrotnie w film**, żeby otworzyć szybkie opcje po lewej stronie.
+
+- Pierwsza ikona przełącza między samym filmem a filmem z kamerką i czatem. Ikona kamerki ukrywa czat, a ikona dymka ukrywa kamerkę. Ponowne stuknięcie wybranej ikony przywraca oba elementy.
+- Ikoną narożników przeniesiesz kamerkę do kolejnego rogu filmu. Strzałki przenoszą czat na przeciwną stronę ekranu.
+- Pionowymi suwakami ustawisz oddzielnie głośność filmu i kamerki. Suwak szerokości zmienia rozmiar panelu z czatem i kamerką podczas przeciągania. Ikona ze skośnymi strzałkami przełącza wypełnienie ekranu.
+
+**Obraz w obrazie (PiP)** uruchomisz ikoną małego okna podczas seansu na obsługiwanym telefonie. W oknie pozostaje sam film. Od Androida 12 w sekcji **Ustawienia → Film** możesz włączyć automatyczne przejście do PiP po opuszczeniu aplikacji. Domyślnie ta opcja jest wyłączona.
+
+**Linki, emotki i miniatury** otwierają się w zewnętrznej przeglądarce. Na czacie zobaczysz podglądy obrazów z Imgur, KappaLOL i udostępnionych zrzutów Lightshot. Stuknięcie miniatury otwiera oryginalny adres z wiadomości. Jeśli serwis nie udostępni obrazu, sam link nadal działa.
 
 ## Ustawienia
 

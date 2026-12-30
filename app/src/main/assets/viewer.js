@@ -1,6 +1,7 @@
 const defaultChat = 'demonzz1';
 const defaults = {volume: 60, camLeft: false, camVolume: 60, camPortrait: 50, camLandscape: 100, showStats:true, amoled:false,
     textSize:14, spacing:4, emoteSize:28, rail:21.416667, fill:true, zoom:100,
+    corner:'topRight', chatLeft:false, autoPip:false,
     muteBot:true, muteStream:true, muted:'', cam: {enabled: true, mode: 'auto', name: ''},
     chat: {enabled: true, mode: 'auto', name: ''}};
 const key = 'degenerat.viewer.v1';
@@ -82,6 +83,16 @@ function resolveSource(type, setting) {
     return source && {mode, name: source.name};
 }
 
+const corners = ['topRight', 'bottomRight', 'bottomLeft', 'topLeft'];
+function panelSources(settings, mode) {
+    // Quick layouts are temporary. Keep the saved channel choices and enable switches intact.
+    const cam = mode === 'chat' ? null : resolveSource('cam', mode === 'saved'
+        ? settings.cam : {...settings.cam, enabled:true});
+    const chat = mode === 'camera' ? null : resolveSource('chat', mode === 'saved'
+        ? settings.chat : {...settings.chat, enabled:true});
+    return {cam, chat};
+}
+
 function qualityOptions() {
     const title = [...document.querySelectorAll('.rp-ui__controls-options__label')]
         .find(node => node.textContent.trim() === 'Jakość');
@@ -129,18 +140,25 @@ function mount() {
     let activeCam = '', activeChat = '', chatSession = null, foreground = true;
     let lastMovie = '', volumeTimer, currentSlider;
     let wide = matchMedia('(orientation: landscape)').matches;
-    let cinema = false, solo = false, hideTimer;
+    let cinema = false, solo = false, hideTimer, hintTimer;
+    let panelMode = 'saved', pip = false, pipAvailable = false;
+    let autoSupported = false, lastAuto = '';
     const tools = ui('tools');
     function displayMode() {
-        const panels = wide && !solo && !ui('sidebar').hidden;
-        viewer.classList.toggle('cinema', cinema);
+        const panels = wide && !solo && !pip && !ui('sidebar').hidden;
+        viewer.classList.toggle('cinema', cinema || pip);
         viewer.classList.toggle('split', cinema && panels);
-        viewer.classList.toggle('solo', solo);
-        ui('solo').hidden = ui('sidebar').hidden;
+        viewer.classList.toggle('solo', solo || pip);
+        viewer.classList.toggle('chatLeft', !!prefs.chatLeft);
+        viewer.dataset.corner = prefs.corner;
+        ui('solo').hidden = !cinema && ui('sidebar').hidden;
         ui('solo').querySelector('span').textContent = solo ? 'Z panelem' : 'Sam film';
         ui('solo').setAttribute('aria-label', solo ? 'Przywróć panel' : 'Pokaż tylko film');
+        ui('solo').title = ui('solo').getAttribute('aria-label');
         ui('solo').setAttribute('aria-pressed', String(solo));
-        html.classList.toggle('dg-cinema', cinema);
+        html.classList.toggle('dg-cinema', cinema || pip);
+        html.classList.toggle('dg-pip', pip);
+        syncQuickIcons();
         position();
     }
     function position() {
@@ -152,6 +170,7 @@ function mount() {
         tools.style.setProperty('--movie-width', (rect.width - (floatingCam ? camBox.clientWidth : 0)) + 'px');
         const frame = camBox.firstChild;
         if (frame && camBox.clientWidth) frame.style.transform = 'scale(' + camBox.getBoundingClientRect().width / 640 + ')';
+        syncAutoPip();
     }
     const observer = new ResizeObserver(position);
     observer.observe(ui('film'));
@@ -173,18 +192,19 @@ function mount() {
         return frame;
     }
     function syncPanels() {
-        const cam = resolveSource('cam', prefs.cam);
-        const chat = resolveSource('chat', prefs.chat);
-        const visible = !solo;
+        const {cam,chat} = panelSources(prefs, panelMode);
+        const visible = !solo && !pip;
         const camKey = foreground && visible && cam ? cam.mode + '/' + cam.name : '';
-        const chatKey = foreground && chat ? chat.mode + '/' + chat.name : '';
+        // A temporary camera overlay should not clear the viewer's chat history.
+        const subscription = chat || (panelMode === 'camera' && resolveSource('chat', prefs.chat));
+        const chatKey = foreground && subscription ? subscription.mode + '/' + subscription.name : '';
         ui('camRow').hidden = !cam;
         ui('camRow').classList.toggle('reversed', !!prefs.camLeft);
         ui('emoteCounts').hidden = !chat;
-        ui('chatInfo').hidden = !chat;
+        ui('chatInfo').hidden = !subscription;
         ui('stats').hidden = !prefs.showStats;
         ui('camRow').classList.toggle('noStats', !prefs.showStats);
-        setStats(foreground && !cinema && prefs.showStats && !solo ? cam : null, prefs.cam.mode === 'auto' || !prefs.cam.name);
+        setStats(foreground && !cinema && prefs.showStats && visible ? cam : null, prefs.cam.mode === 'auto' || !prefs.cam.name);
         ui('chat').hidden = !chat;
         ui('sidebar').hidden = !chat && !cam;
         viewer.classList.toggle('noChat', !chat);
@@ -199,9 +219,10 @@ function mount() {
             chatSession?.stop();
             chatSession = null;
             if (chatKey) {
-                ui('feed').setAttribute('aria-label', 'Czat ' + platformName(chat.mode) + ' · ' + chat.name);
-                ui('openChat').href = (chat.mode === 'kick' ? 'https://kick.com/' : 'https://www.twitch.tv/') + chat.name;
-                chatSession = openChat(chat.mode, chat.name, ui, prefs);
+                const {mode, name} = subscription;
+                ui('feed').setAttribute('aria-label', 'Czat ' + platformName(mode) + ' · ' + name);
+                ui('openChat').href = (mode === 'kick' ? 'https://kick.com/' : 'https://www.twitch.tv/') + name;
+                chatSession = openChat(mode, name, ui, prefs);
             }
         }
         displayMode();
@@ -215,6 +236,8 @@ function mount() {
         }
     }
     function syncPlayer() {
+        syncPipButton();
+        syncAutoPip();
         ui('film').classList.toggle('shield', tools.hidden && !!document.querySelector('.rp-ui__player video'));
         const frame = document.querySelector('.rp-ui__player iframe');
         if (frame) {
@@ -228,6 +251,9 @@ function mount() {
         childList:true, subtree:true, attributes:true, attributeFilter:['src']
     });
     syncPlayer();
+    for (const event of ['playing','pause','ended','emptied']) {
+        document.addEventListener(event, syncAutoPip, true);
+    }
 
     function refresh() {
         const media = document.querySelector('.rp-ui__player video,.rp-ui__player iframe');
@@ -363,6 +389,7 @@ function mount() {
         controls.cam.render();
         controls.chat.render();
         ui('shade').hidden = false;
+        syncAutoPip();
         viewer.inert = true;
         ui('options').scrollTop = 0;
     }
@@ -373,6 +400,7 @@ function mount() {
         }
         shadow.activeElement?.blur();
         ui('shade').hidden = true;
+        syncAutoPip();
         viewer.inert = false;
         draft = null;
     }
@@ -394,6 +422,10 @@ function mount() {
             if (channel?.mode) field.mode = channel.mode;
         }
         draft.volume = +volume.value;
+        if (prefs.cam.enabled !== draft.cam.enabled || prefs.chat.enabled !== draft.chat.enabled) {
+            panelMode = 'saved';
+            solo = false;
+        }
         prefs = draft;
         savePrefs();
         styleViewer(prefs);
@@ -412,26 +444,151 @@ function mount() {
     });
 
     let firstTap = null;
+    function movieBounds() {
+        const r = ui('film').getBoundingClientRect();
+        return JSON.stringify([r.left,r.top,r.right,r.bottom].map(n => Math.round(n * devicePixelRatio)));
+    }
+    function syncAutoPip() {
+        if (!autoSupported || pip) return;
+        const media = document.querySelector('.rp-ui__player video,.rp-ui__player iframe');
+        const enabled = prefs.autoPip && foreground && ui('shade').hidden && ui('blank').hidden &&
+            media && !media.paused && !media.ended;
+        const next = enabled ? movieBounds() : '';
+        if (next !== lastAuto) {
+            window.dgWindow.postMessage('pipAuto:' + next);
+            lastAuto = next;
+        }
+    }
+    function syncPipButton() {
+        ui('pip').hidden = !pipAvailable || pip || !ui('blank').hidden ||
+            !document.querySelector('.rp-ui__player video,.rp-ui__player iframe');
+    }
+    function syncQuickIcons() {
+        const canCam = !!resolveSource('cam', {...prefs.cam, enabled:true});
+        ui('onlyCam').disabled = ui('corner').disabled = !canCam;
+        ui('onlyCam').setAttribute('aria-pressed', String(!solo && panelMode === 'camera'));
+        ui('onlyChat').setAttribute('aria-pressed', String(!solo && panelMode === 'chat'));
+        ui('chatSide').setAttribute('aria-pressed', String(!!prefs.chatLeft));
+        ui('fillTool').setAttribute('aria-pressed', String(!!prefs.fill));
+        const corner = corners.includes(prefs.corner) ? prefs.corner : defaults.corner;
+        ui('cornerMark').setAttribute('x', corner.endsWith('Left') ? 5 : 13);
+        ui('cornerMark').setAttribute('y', corner.startsWith('top') ? 6 : 14);
+        syncPipButton();
+    }
+    function quickPanel(panel) {
+        ui('mixer').hidden = panel !== 'mixer';
+        ui('railTool').hidden = panel !== 'railTool';
+        ui('mix').setAttribute('aria-expanded', String(panel === 'mixer'));
+        ui('widthTool').setAttribute('aria-expanded', String(panel === 'railTool'));
+        ui('quickHint').hidden = true;
+        clearTimeout(hintTimer);
+    }
+    function hint(text) {
+        quickPanel(null);
+        ui('quickHint').textContent = text;
+        ui('quickHint').hidden = false;
+        hintTimer = setTimeout(() => { ui('quickHint').hidden = true; }, 1350);
+    }
+    function armHud() {
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(hideHud, 3500);
+    }
+    tools.addEventListener('pointerdown', () => clearTimeout(hideTimer));
+    for (const event of ['pointerup','pointercancel','lostpointercapture','click','keydown']) {
+        tools.addEventListener(event, () => { if (!tools.hidden) armHud(); });
+    }
+    const refreshLevels = {};
+    for (const [id, label, setting] of [
+        ['quickFilm','filmLevel','volume'], ['quickCam','camLevel','camVolume'], ['quickRail','railLevel','rail']
+    ]) {
+        const input = ui(id);
+        const paint = () => {
+            ui(label).textContent = input.value + '%';
+            input.style.setProperty('--volume', (input.value - input.min) / (input.max - input.min) * 100 + '%');
+        };
+        input.oninput = () => {
+            prefs[setting] = +input.value;
+            paint();
+            if (setting === 'volume') applyVolume(prefs.volume);
+            else styleViewer(prefs, setting);
+        };
+        input.onchange = savePrefs;
+        refreshLevels[id] = () => {
+            const slider = setting === 'volume' && document.querySelector('.rp-ui__controls-volume input');
+            input.value = Math.round(slider ? slider.value * 100 : prefs[setting]);
+            paint();
+        };
+    }
+    ui('mix').onclick = () => {
+        refreshLevels.quickFilm();
+        refreshLevels.quickCam();
+        quickPanel(ui('mixer').hidden ? 'mixer' : null);
+    };
+    ui('widthTool').onclick = () => {
+        if (solo || ui('chat').hidden) {
+            solo = false;
+            panelMode = 'full';
+            syncPanels();
+        }
+        refreshLevels.quickRail();
+        quickPanel(ui('railTool').hidden ? 'railTool' : null);
+    };
+    function layoutMode(next, message) {
+        solo = false;
+        panelMode = next;
+        syncPanels();
+        hint(message);
+    }
+    ui('onlyCam').onclick = () => !solo && panelMode === 'camera'
+        ? layoutMode('full', 'Kamerka i czat') : layoutMode('camera', 'Tylko kamerka');
+    ui('onlyChat').onclick = () => !solo && panelMode === 'chat'
+        ? layoutMode('full', 'Kamerka i czat') : layoutMode('chat', 'Tylko czat');
+    ui('corner').onclick = () => {
+        const next = (corners.indexOf(prefs.corner) + 1) % corners.length;
+        prefs.corner = corners[next];
+        savePrefs();
+        layoutMode('camera', ['Prawy górny róg','Prawy dolny róg','Lewy dolny róg','Lewy górny róg'][next]);
+    };
+    ui('chatSide').onclick = () => {
+        prefs.chatLeft = !prefs.chatLeft;
+        savePrefs();
+        layoutMode(ui('chat').hidden ? 'chat' : panelMode, prefs.chatLeft ? 'Czat po lewej' : 'Czat po prawej');
+    };
+    ui('fillTool').onclick = () => {
+        prefs.fill = !prefs.fill;
+        styleViewer(prefs);
+        syncQuickIcons();
+        savePrefs();
+        hint(prefs.fill ? 'Wypełnij ekran' : 'Dopasuj do ekranu');
+    };
+    ui('pip').onclick = () => {
+        if (!pipAvailable || ui('pip').hidden) return;
+        hideHud();
+        window.dgWindow.postMessage('pip:' + movieBounds());
+    };
+    for (const button of tools.querySelectorAll('button')) button.title = button.getAttribute('aria-label');
     function hideHud() {
         clearTimeout(hideTimer);
+        quickPanel(null);
         tools.hidden = true;
         html.classList.remove('dg-hud');
         ui('film').classList.toggle('shield', !!document.querySelector('.rp-ui__player video'));
         firstTap = null;
     }
     function reveal() {
-        if (!ui('shade').hidden || guideDialog) return;
+        if (pip || !ui('shade').hidden || guideDialog) return;
         clearTimeout(hideTimer);
         tools.hidden = false;
         html.classList.add('dg-hud');
         ui('film').classList.remove('shield');
-        hideTimer = setTimeout(hideHud, 3500);
+        armHud();
     }
     function filmTap(x, y, time) {
         const rect = ui('film').getBoundingClientRect();
         const side = ui('sidebar').getBoundingClientRect();
         const hit = r => x >= r.left && x < r.right && y >= r.top && y < r.bottom;
-        if (guideDialog || !ui('shade').hidden || !hit(rect) || hit(side) || hit(tools.getBoundingClientRect())) {
+        if (pip || guideDialog || !ui('shade').hidden || !hit(rect) || hit(side) || hit(tools.getBoundingClientRect())
+                || ['mixer','railTool'].some(id => !ui(id).hidden && hit(ui(id).getBoundingClientRect()))) {
             firstTap = null;
             return;
         }
@@ -444,14 +601,18 @@ function mount() {
     function theater(enabled) {
         cinema = enabled;
         solo = false;
+        panelMode = 'saved';
         hideHud();
         syncPanels();
         if (window.dgWindow) window.dgWindow.postMessage('room');
     }
     ui('solo').onclick = () => {
         solo = !solo;
+        if (cinema) panelMode = 'full';
+        quickPanel(null);
         syncPanels();
         reveal();
+        if (cinema) hint(solo ? 'Sam film' : 'Kamerka i czat');
     };
     document.addEventListener('click', e => {
         if (!window.dgWindow && e.isTrusted) filmTap(e.clientX,e.clientY,e.timeStamp);
@@ -460,7 +621,9 @@ function mount() {
         if (guideDialog) guideDialog.close();
         else if (!ui('shade').hidden) close(true);
         else if (!tools.hidden) hideHud();
-        else if (solo) { solo = false; syncPanels(); }
+        else if (solo || panelMode === 'camera' || panelMode === 'chat') {
+            solo = false; panelMode = 'saved'; syncPanels();
+        }
         else return false;
         return true;
     };
@@ -478,6 +641,11 @@ function mount() {
                     filmTap(state.tap[0] / devicePixelRatio, state.tap[1] / devicePixelRatio, state.tap[2]);
                     return;
                 }
+                pipAvailable = !!state.pipAvailable;
+                autoSupported = !!state.pipAuto;
+                ui('pipOptions').hidden = !autoSupported;
+                const pipChanged = pip !== !!state.pip;
+                pip = !!state.pip;
                 day = state.light;
                 styleViewer(draft || prefs);
                 for (const [name,color] of Object.entries(state.colors)) {
@@ -489,6 +657,11 @@ function mount() {
                     host.style.setProperty('--safe-' + side, value);
                     html.style.setProperty('--cut-' + side, value);
                 }
+                if (pipChanged) {
+                    hideHud();
+                    syncPanels();
+                }
+                if (pip) return;
                 if (first) {
                     first = false;
                     wide = state.wide;

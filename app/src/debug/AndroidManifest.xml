@@ -1,7 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity android:name=".PreviewActivity" android:exported="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize"/>
     </application>
 </manifest>

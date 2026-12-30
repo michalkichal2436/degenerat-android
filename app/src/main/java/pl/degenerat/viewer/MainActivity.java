@@ -1,9 +1,7 @@
 package pl.degenerat.viewer;
 
 import android.annotation.SuppressLint;
-import android.content.Intent;
 import android.graphics.Color;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -15,7 +13,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -71,17 +68,7 @@ public final class MainActivity extends ViewerActivity {
             }
             @Override public void onHideCustomView() { exitVideo(); }
         });
-        web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest req) {
-                Uri u = req.getUrl();
-                if (!req.isForMainFrame()) return !"https".equals(u.getScheme()) && !"about".equals(u.getScheme());
-                if (SITE.equals(u.getScheme() + "://" + u.getAuthority()) && "/".equals(u.getPath())) return false;
-                if ("https".equals(u.getScheme()) && req.hasGesture()) {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); }
-                    catch (android.content.ActivityNotFoundException ignored) { }
-                }
-                return true;
-            }
+        web.setWebViewClient(new ViewerClient(SITE) {
             @Override public void onPageStarted(WebView w, String url, android.graphics.Bitmap icon) {
                 resetViewer();
             }

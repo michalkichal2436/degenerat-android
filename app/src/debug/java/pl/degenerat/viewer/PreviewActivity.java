@@ -5,7 +5,6 @@ import android.util.Log;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 
@@ -76,11 +75,11 @@ public final class PreviewActivity extends ViewerActivity {
                     Collections.singleton(ViewerScript.KICK_CHAT));
             byte[] page = (html + "<script>const runTests=" + auto + ",showMovie=" + movie + ";\n" + test + "</script>")
                     .getBytes(StandardCharsets.UTF_8);
-            browser.setWebViewClient(new WebViewClient() {
+            browser.setWebViewClient(new ViewerClient(ORIGIN) {
                 @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                     if ((ORIGIN + "/").equals(request.getUrl().toString()))
                         return new WebResourceResponse("text/html", "UTF-8", new ByteArrayInputStream(page));
-                    return null;
+                    return super.shouldInterceptRequest(view, request);
                 }
             });
             browser.loadUrl(ORIGIN + "/");

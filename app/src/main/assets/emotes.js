@@ -23,6 +23,7 @@ function sevenSet(set) {
         const path = 'https://cdn.7tv.app/emote/' + e.id + '/';
         entries.set(e.name, {
             src: path + '2x.webp', backup: path + '1x.gif', provider: '7TV',
+            page: 'https://7tv.app/emotes/' + e.id,
             overlay: !!((e.flags & 1) || (e.data?.flags & 256))
         });
     }
@@ -37,6 +38,7 @@ function betterSet(data) {
         const path = 'https://cdn.betterttv.net/emote/' + e.id;
         entries.set(e.code, {
             src: path + '/2x', backup: path + '/1x', provider: 'BetterTTV',
+            page: 'https://betterttv.com/emotes/' + e.id,
             overlay: !!e.modifier
         });
     }
@@ -90,6 +92,67 @@ function twitchRanges(tag) {
     return result;
 }
 
+function webLink(raw) {
+    if (!raw || raw.length > 4096 || /[\s\\\u0000-\u001f]/.test(raw)) return null;
+    const full = /^https?:\/\//i.test(raw);
+    if (!full && !/^(?:[a-z0-9-]+\.)+[a-z]{2,63}(?:[/?#]|$)/i.test(raw)) return null;
+    try {
+        const url = new URL(full ? raw : 'https://' + raw);
+        return url.hostname && !url.username && !url.password ? url : null;
+    } catch { return null; }
+}
+
+function previewSource(url) {
+    if (!url || url.port) return null;
+    const host = url.hostname.replace(/^www\./,'');
+    const path = url.pathname.replace(/\/$/, '');
+    const local = 'https://dg-preview.invalid/';
+    if (host === 'imgur.com' && /^\/(?:(?:a|gallery)\/)?[a-zA-Z0-9_-]{1,48}$/.test(path))
+        return local + 'imgur' + path;
+    if (['prnt.sc','prntscr.com'].includes(host) && /^\/[a-zA-Z0-9_-]{3,48}$/.test(path))
+        return local + 'lightshot' + path;
+    if (host === 'kappalol.com' && /^\/[a-zA-Z0-9_-]{3,48}(?:\.(?:jpe?g|png|gif|webp))?$/i.test(path))
+        return 'https://kappalol.com' + path;
+    if (['i.imgur.com','image.prntscr.com','i.prntscr.com','images.prntscr.com','img.prntscr.com'].includes(host)
+            && /^\/[a-z0-9_/-]+\.(?:png|jpe?g|gif|webp|avif)$/i.test(path))
+        return 'https://' + host + path;
+    return null;
+}
+
+function externalLink(href, cls) {
+    const a = document.createElement('a');
+    a.className = cls;
+    a.href = href;
+    a.target = '_top';
+    a.rel = 'noopener noreferrer';
+    return a;
+}
+
+function imagePreview(url) {
+    const source = previewSource(url);
+    if (!source) return null;
+    const link = externalLink(url.href, 'dg-preview');
+    const image = document.createElement('img');
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    image.alt = 'Otwórz obraz z ' + url.hostname;
+    image.onerror = () => link.remove();
+    image.src = source;
+    link.append(image);
+    return link;
+}
+
+function linkParts(token) {
+    const match = token.match(/^([([<„“"']*)(.+)$/u);
+    if (!match) return [token];
+    let value = match[2].replace(/[.,;:!?…>"'”»\]]+$/u,'');
+    while (value.endsWith(')') && value.split(')').length > value.split('(').length) value = value.slice(0,-1);
+    const url = webLink(value);
+    if (!url) return [token];
+    return [match[1], {href:url.href, text:value}, token.slice(match[1].length + value.length)].filter(Boolean);
+}
+
 function messageParts(message, dict) {
     const chars = Array.from(message.text);
     const native = twitchRanges(message.emotes);
@@ -100,6 +163,7 @@ function messageParts(message, dict) {
             const kick = message.kick && token.match(/^\[emote:(\d+):([^\]]+)\]$/);
             if (kick) parts.push({ code: kick[2], src: 'https://files.kick.com/emotes/' + kick[1] + '/fullsize', provider: 'Kick' });
             else if (dict.has(token)) parts.push({code: token, ...dict.get(token)});
+            else if (token.includes('.') || /^https?:/i.test(token)) parts.push(...linkParts(token));
             else parts.push(token);
         }
     }
@@ -126,10 +190,22 @@ function renderMessage(message, dict) {
     if (/^#[0-9a-f]{6}$/i.test(message.color)) name.style.setProperty('--author', message.color);
     line.append(name);
     let stack = null;
+    const previews = new Map();
     for (const part of messageParts(message, dict)) {
         if (typeof part === 'string') {
             line.append(part);
             if (part.trim()) stack = null;
+            continue;
+        }
+        if (part.href) {
+            stack = null;
+            const anchor = externalLink(part.href, 'dg-link');
+            anchor.textContent = part.text;
+            line.append(anchor);
+            if (previews.size < 3 && !previews.has(part.href)) {
+                const preview = imagePreview(webLink(part.href));
+                if (preview) previews.set(part.href, preview);
+            }
             continue;
         }
         const img = document.createElement('img');
@@ -142,12 +218,16 @@ function renderMessage(message, dict) {
             else img.replaceWith(document.createTextNode(part.code));
         };
         img.src = part.src;
+        const link = externalLink(webLink(part.page)?.href || part.src, 'dg-emote');
+        link.title = img.title;
+        link.append(img);
         if (!part.overlay || !stack) {
             stack = document.createElement('span');
             stack.className = 'emote';
             line.append(stack);
-        } else img.className = 'overlay';
-        stack.append(img);
+        } else link.classList.add('overlay');
+        stack.append(link);
     }
+    line.append(...previews.values());
     return line;
 }

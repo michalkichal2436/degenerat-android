@@ -27,12 +27,30 @@ window.WebSocket = new Proxy(window.WebSocket, {
 
 let codes = new Map();
 function enhance(message) {
+    for (const a of message.querySelectorAll('a[href]:not(.dg-link,.dg-preview,.dg-emote)')) {
+        const url = webLink(a.href);
+        if (!url) continue;
+        a.target = '_top';
+        a.rel = 'noopener noreferrer';
+        a.classList.add('dg-link');
+        const preview = imagePreview(url);
+        if (preview) a.after(preview);
+    }
+    for (const img of message.querySelectorAll('img')) {
+        if (img.closest('a,button,.dg-token')) continue;
+        const src = webLink(img.currentSrc || img.src);
+        if (!src) continue;
+        const link = externalLink(src.href, 'dg-emote');
+        img.replaceWith(link);
+        link.append(img);
+    }
     const walker = document.createTreeWalker(message, NodeFilter.SHOW_TEXT);
     const nodes = [];
     while (walker.nextNode()) {
         const text = walker.currentNode;
         if (text.parentElement.closest('a,button,.emote,script,style')) continue;
-        if (text.data.split(/\s+/).some(word => codes.has(word))) nodes.push(text);
+        if (text.data.split(/\s+/).some(word => codes.has(word) || (word.includes('.') &&
+                linkParts(word).some(p => p.href)))) nodes.push(text);
     }
     for (const text of nodes) {
         const row = renderMessage({text: text.data, name: ''}, codes);
@@ -44,12 +62,15 @@ function enhance(message) {
     }
 }
 const changes = new MutationObserver(records => {
-    if (!codes.size) return;
     for (const record of records) {
         for (const node of record.addedNodes) {
-            if (node.nodeType !== Node.ELEMENT_NODE || node.classList.contains('dg-token')) continue;
-            if (node.matches('.message_content')) enhance(node);
-            else node.querySelectorAll('.message_content').forEach(enhance);
+            if (node.nodeType === Node.ELEMENT_NODE && node.matches('.dg-token,.dg-emote,.dg-preview')) continue;
+            const content = node.parentElement?.closest('.message_content');
+            if (content) enhance(content);
+            else if (node.nodeType === Node.ELEMENT_NODE) {
+                if (node.matches('.message_content')) enhance(node);
+                else node.querySelectorAll('.message_content').forEach(enhance);
+            }
         }
     }
 });
@@ -72,6 +93,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const style = document.createElement('style');
     style.textContent = 'header{display:none!important}' +
         '.dg-token .emote{position:relative;display:inline-grid;vertical-align:middle}' +
+        '.message_content .dg-link{color:#a9cbff;text-decoration:underline;overflow-wrap:anywhere}' +
+        '.message_content .dg-preview{display:block;width:min(100%,280px);aspect-ratio:16/9;margin:5px 0;overflow:hidden;border-radius:12px}' +
+        '.message_content .dg-preview img{width:100%!important;height:100%!important;object-fit:contain}' +
         '.message_content,.message_content span,.message, .username {font-size:var(--textSize,14px)!important;line-height:calc(1.2em + var(--spacing,4px))!important}' +
         '.message_content img,.dg-token img{height:var(--emoteSize,28px)!important;width:auto!important;max-width:100%;object-fit:contain}' +
         'html.amoled,html.amoled body,html.amoled body div:not(.emote){background-color:#000!important}' +

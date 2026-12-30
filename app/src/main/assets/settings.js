@@ -8,7 +8,7 @@ const ranges = {
     emoteSize: ['chatRanges', 'Rozmiar emotek', 16, 60, ' px'],
     rail: ['railRange', 'Szerokość czatu i kamerki', 15, 45, '%']
 };
-const switches = ['amoled','showStats','muteBot','muteStream','fill'];
+const switches = ['amoled','showStats','muteBot','muteStream','fill','autoPip'];
 const guideKey = 'degenerat.viewer.skipIntro';
 let guideDialog;
 function showGuide() {

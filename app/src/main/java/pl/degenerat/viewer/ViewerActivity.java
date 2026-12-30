@@ -1,22 +1,37 @@
 package pl.degenerat.viewer;
 
 import android.app.Activity;
+import android.app.PictureInPictureParams;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
+import android.graphics.Rect;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.LruCache;
+import android.util.Rational;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
@@ -70,6 +85,59 @@ public abstract class ViewerActivity extends Activity {
         applyWindow();
     }
 
+    private final LruCache<String, ChatPreview> previews = new LruCache<>(6 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, ChatPreview value) { return value.bytes.length; }
+    };
+
+    private void openBrowser(Uri uri) {
+        if (uri.getHost() == null || uri.getUserInfo() != null) return;
+        Intent link = new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE);
+        // Resolve a generic address first so verified app links also go to the browser.
+        Intent probe = new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.invalid/"))
+                .addCategory(Intent.CATEGORY_BROWSABLE);
+        ResolveInfo browser = getPackageManager().resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY);
+        if (browser != null && browser.activityInfo != null && !"android".equals(browser.activityInfo.packageName)) {
+            link.setPackage(browser.activityInfo.packageName);
+        }
+        try { startActivity(link); }
+        catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private WebResourceResponse preview(String path) {
+        ChatPreview image = previews.get(path);
+        if (image == null) {
+            try {
+                image = ChatPreview.fetch(path);
+                if (image != null) previews.put(path, image);
+            } catch (IOException ignored) { }
+        }
+        if (image == null) return new WebResourceResponse("text/plain", "UTF-8", 404,
+                "Not Found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+        return new WebResourceResponse(image.type, null, new ByteArrayInputStream(image.bytes));
+    }
+
+    protected class ViewerClient extends WebViewClient {
+        private final String origin;
+        protected ViewerClient(String origin) { this.origin = origin; }
+
+        @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest req) {
+            Uri url = req.getUrl();
+            if (!req.isForMainFrame() && "GET".equals(req.getMethod()) && "https".equals(url.getScheme())
+                    && ChatPreview.HOST.equals(url.getAuthority())) return preview(url.getEncodedPath());
+            return null;
+        }
+
+        @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest req) {
+            Uri u = req.getUrl();
+            if (!req.isForMainFrame()) return !"https".equals(u.getScheme()) && !"about".equals(u.getScheme());
+            if (!req.hasGesture() && origin.equals(u.getScheme() + "://" + u.getAuthority()) && "/".equals(u.getPath())) return false;
+            if (req.hasGesture() && ("https".equals(u.getScheme()) || "http".equals(u.getScheme()))) openBrowser(u);
+            return true;
+        }
+    }
+
     protected final void bindViewer(WebView browser, String origin) {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(browser, "dgWindow", Collections.singleton(origin),
@@ -83,9 +151,50 @@ public abstract class ViewerActivity extends Activity {
                         } else if ("room".equals(value)) {
                             inRoom = true;
                             applyWindow();
+                        } else if (value != null && value.startsWith("pip:") && value.length() < 96
+                                && inRoom && !customVideo && hasWindowFocus() && !isInPictureInPictureMode()) {
+                            movieWindow(value.substring(4), false);
+                        } else if (value != null && value.startsWith("pipAuto:") && value.length() < 96
+                                && Build.VERSION.SDK_INT >= 31 && !isInPictureInPictureMode()) {
+                            movieWindow(value.substring(8), true);
                         }
                     });
         }
+    }
+
+    private boolean pipAvailable() {
+        return getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+    }
+
+    private void movieWindow(String bounds, boolean automatic) {
+        if (!pipAvailable()) return;
+        try {
+            PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder();
+            if (Build.VERSION.SDK_INT >= 31 && automatic && bounds.isEmpty()) {
+                setPictureInPictureParams(builder.setAutoEnterEnabled(false).build());
+                return;
+            }
+            JSONArray a = new JSONArray(bounds);
+            Rect rect = new Rect(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3));
+            if (!rect.intersect(0, 0, root.getWidth(), root.getHeight())) return;
+            float ratio = (float) rect.width() / rect.height();
+            Rational aspect = ratio >= .43f && ratio <= 2.38f
+                    ? new Rational(rect.width(), rect.height()) : new Rational(16, 9);
+            builder.setSourceRectHint(rect).setAspectRatio(aspect);
+            if (Build.VERSION.SDK_INT >= 31 && automatic) {
+                setPictureInPictureParams(builder.setAutoEnterEnabled(true).build());
+                return;
+            }
+            if (enterPictureInPictureMode(builder.build())) return;
+        } catch (org.json.JSONException | IllegalArgumentException | IllegalStateException |
+                 UnsupportedOperationException | SecurityException ignored) { }
+        if (!automatic) Toast.makeText(this, R.string.pip_failed, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override public void onPictureInPictureModeChanged(boolean active, Configuration config) {
+        super.onPictureInPictureModeChanged(active, config);
+        if (!active) applyWindow();
+        publish();
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
@@ -108,6 +217,7 @@ public abstract class ViewerActivity extends Activity {
     }
 
     protected final void resetViewer() {
+        if (Build.VERSION.SDK_INT >= 31 && !isInPictureInPictureMode()) movieWindow("", true);
         page = null;
         inRoom = false;
         applyWindow();
@@ -124,6 +234,7 @@ public abstract class ViewerActivity extends Activity {
     }
 
     private void applyWindow() {
+        if (isInPictureInPictureMode()) return;
         root.setBackgroundColor(0xff000000);
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = getWindow().getInsetsController();
@@ -158,6 +269,9 @@ public abstract class ViewerActivity extends Activity {
         Map<String, Object> values = new HashMap<>();
         boolean day = light();
         values.put("light", day);
+        values.put("pipAvailable", pipAvailable());
+        values.put("pipAuto", Build.VERSION.SDK_INT >= 31 && pipAvailable());
+        values.put("pip", isInPictureInPictureMode());
         values.put("wide", getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         values.put("left", cutLeft);
         values.put("top", cutTop);

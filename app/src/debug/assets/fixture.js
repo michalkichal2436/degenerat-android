@@ -139,6 +139,28 @@ window.addEventListener('load', async () => {
         tap('solo');
         check(getComputedStyle(video).objectFit === 'contain', 'aspect ratio restored');
         tap('settings'); tap('fill'); tap('save');
+        if (runTests) {
+            const testWidth = ui('chat').clientWidth;
+            const socket = window.twitchTest;
+            tap('onlyCam'); tap('corner');
+            check(ui('chat').hidden && ui('sidebar').getBoundingClientRect().bottom >= innerHeight-1,
+                'camera only in bottom corner');
+            tap('onlyChat'); tap('chatSide');
+            check(!ui('camBox').childElementCount && ui('chat').getBoundingClientRect().left === 0,
+                'chat only on left');
+            tap('widthTool');
+            ui('quickRail').value = 35; ui('quickRail').oninput();
+            check(ui('chat').clientWidth > testWidth && ui('railLevel').textContent === '35%', 'live chat width');
+            ui('quickRail').value = 21; ui('quickRail').oninput();
+            tap('chatSide'); tap('onlyChat');
+            check(window.twitchTest === socket && !ui('camRow').hidden && !ui('chat').hidden, 'restore both panels');
+            tap('mix');
+            ui('quickFilm').value = 41; ui('quickFilm').oninput();
+            check(Math.abs(video.volume-.41)<.01, 'quick volume');
+            tap('mix'); tap('fillTool');
+            check(getComputedStyle(video).objectFit === 'contain', 'quick fit');
+            tap('fillTool');
+        }
         await wait(3800);
         check(ui('tools').hidden, 'controls auto hide');
     }
@@ -182,6 +204,8 @@ window.addEventListener('load', async () => {
     const loaded = [...ui('feed').querySelectorAll('img')].filter(el => el.complete && el.naturalWidth > 0);
     check(loaded.some(el => el.alt === 'classic'), '7TV image decoded');
     check(loaded.some(el => el.alt === 'demonzDD'), 'BTTV image decoded');
+    check(loaded.some(el => el.closest('a')?.href.startsWith('https://7tv.app/emotes/')), '7TV external link');
+    check(loaded.some(el => el.closest('a')?.href.startsWith('https://betterttv.com/emotes/')), 'BTTV external link');
     check(ui('camBox').firstChild?.src.includes('player.kick.com') && twitchChat(), 'restore');
     tap('settings'); tap('quiet'); tap('cancel');
     check(ui('shade').hidden, 'cancel');
